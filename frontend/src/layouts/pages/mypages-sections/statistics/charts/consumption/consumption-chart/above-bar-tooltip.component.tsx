@@ -4,7 +4,7 @@ import { usePlotArea } from 'recharts';
 import { useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import CustomTooltip from '@layouts/pages/mypages-sections/statistics/charts/custom-tooltip.component';
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
 type AboveBarTooltipProps = ComponentProps<typeof CustomTooltip> & {
   coordinate?: { x: number; y: number };

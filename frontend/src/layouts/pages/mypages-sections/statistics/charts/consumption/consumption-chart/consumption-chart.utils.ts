@@ -4,13 +4,8 @@ export const calculateYAxisDomain = (dataMax: number) => {
   if (dataMax < 10) {
     return Math.floor(dataMax) + 2;
   }
-  if (dataMax < 100) {
-    return (Math.floor(dataMax / 10) + 1) * 10;
-  }
-  if (dataMax < 1000) {
-    return (Math.floor(dataMax / 100) + 1) * 100;
-  }
-  return (Math.floor(dataMax / 1000) + 1) * 1000;
+  const step = dataMax < 100 ? 10 : dataMax < 1000 ? 100 : 1000;
+  return (Math.floor(dataMax / step) + 1) * step;
 };
 
 interface BarValuePoint {
