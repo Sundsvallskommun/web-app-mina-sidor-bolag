@@ -10,7 +10,7 @@ import { isNormalYear } from '@utils/normal-year';
 import { useApi } from '@services/api-service';
 import dayjs from 'dayjs';
 import { AgreementData } from '@interfaces/agreement';
-import { Aggregation, Category } from '@interfaces/measurement-data';
+import { Aggregation, Category, Data } from '@interfaces/measurement-data';
 import { ExportStatisticsButton } from '@layouts/pages/mypages-sections/statistics/export-statistics-button/export-statistics-button.component';
 import { OnlyTrade } from '../../overview/consumption/only-trade.component';
 import { EventLog } from '@layouts/pages/mypages-sections/statistics/event-log/event-log.component';
@@ -94,6 +94,15 @@ export default function Charts({
     );
   }, [toDate, year, useUtcBoundaries]);
 
+  // The selected period shifted to the comparison year, as local dates
+  const previousPeriod = useMemo(() => {
+    const shiftToCompareYear = (date: string) =>
+      dayjs(date)
+        .subtract(Number.parseInt(dayjs(date).format('YYYY')) - Number.parseInt(year), 'year')
+        .format('YYYY-MM-DD');
+    return { fromDate: shiftToCompareYear(fromDate), toDate: shiftToCompareYear(toDate) };
+  }, [fromDate, toDate, year]);
+
   const buildParamsString = (
     categoryParam: string,
     facilityIds: string[],
@@ -127,7 +136,7 @@ export default function Charts({
   const { data: measurementData, isFetching: isFetchingMeasurementData } = useApi({
     url: `/measurementdata?${paramsString}`,
     method: 'get',
-    dataHandler: statisticsMeasurementDataHandler,
+    dataHandler: (data: Data) => statisticsMeasurementDataHandler(data, { fromDate, toDate }),
     queryKey: ['statistics', facilityIds, paramsString],
     queryOptions: {
       enabled:
@@ -142,7 +151,7 @@ export default function Charts({
   const { data: previousMeasurementData, isFetching: isPreviousFetching } = useApi({
     url: `/measurementdata?${paramsPreviousString}`,
     method: 'get',
-    dataHandler: statisticsMeasurementDataHandler,
+    dataHandler: (data: Data) => statisticsMeasurementDataHandler(data, previousPeriod),
     queryKey: ['previousStatistics', year, paramsPreviousString],
     queryOptions: {
       enabled: !!year && !normalYearComparison,
