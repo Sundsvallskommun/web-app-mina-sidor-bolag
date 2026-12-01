@@ -11,7 +11,7 @@ interface ChartStyleSelectorProps {
 export const ChartStyleSelector: React.FC<ChartStyleSelectorProps> = ({ current, onChangeCurrent }) => {
   const { t } = useTranslation();
   return (
-    <NavigationBar className="md:w-auto w-full md:mt-0 mt-40" showBackground>
+    <NavigationBar className="md:w-auto w-full" showBackground>
       <NavigationBar.Item className="md:w-auto w-full">
         <Button className="md:w-auto w-full" onClick={() => onChangeCurrent(0)} inverted={current === 0}>
           <Icon icon={<BarChart3Icon />} className="mr-8" /> {t('statistics:chart')}
