@@ -30,7 +30,7 @@ const TemperatureLegendItem = ({ label, color, dashed }: TemperatureLegendItemPr
         strokeDasharray={dashed ? '5 5' : undefined}
       />
     </svg>
-    <p className="pl-8 whitespace-nowrap">{label}</p>
+    <p className="pl-8 whitespace-nowrap text-small">{label}</p>
   </div>
 );
 
@@ -52,31 +52,31 @@ export function YearsLegend({ data, showTemperature = false }: YearsLegendProps)
   const temperatureTitle = t('statistics:temperature.title');
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8 md:flex-row md:flex-wrap md:items-center md:gap-x-32">
       <div
         className={
           normalYear
             ? 'flex flex-col md:flex-row items-start md:items-center md:justify-start gap-8 md:gap-32'
-            : 'flex md:justify-start justify-center'
+            : 'flex gap-x-32'
         }
       >
-        <div className={`flex items-center md:left ${normalYear ? '' : 'w-90'}`}>
+        <div className="flex items-center">
           <svg width="20" height="20" xmlns="http://www.w3.org/2000/svg">
             <rect width="17" height="17" rx="2" ry="2" fill={currentBarColor.fill} stroke={currentBarColor.stroke} />
           </svg>
-          <p className="pl-8 whitespace-nowrap">{currentLabel}</p>
+          <p className="pl-8 whitespace-nowrap text-small">{currentLabel}</p>
         </div>
 
-        <div className={`flex items-center ${normalYear ? '' : 'w-90'}`}>
+        <div className="flex items-center">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 19 19">
             <rect width="17" height="17" rx="3.5" fill={previousBarColor.fill} stroke={previousBarColor.stroke} />
           </svg>
-          <p className="pl-8 whitespace-nowrap">{comparisonLabel}</p>
+          <p className="pl-8 whitespace-nowrap text-small">{comparisonLabel}</p>
         </div>
       </div>
 
       {showTemperature && (
-        <div className="flex flex-wrap md:justify-start justify-center gap-x-32 gap-y-8">
+        <div className="flex flex-wrap gap-x-32 gap-y-8">
           {normalYear ? (
             <TemperatureLegendItem label={temperatureTitle} color={temperatureColor} />
           ) : (
