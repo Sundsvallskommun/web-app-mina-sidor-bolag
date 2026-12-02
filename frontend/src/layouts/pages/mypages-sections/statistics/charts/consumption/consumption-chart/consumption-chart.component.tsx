@@ -59,15 +59,15 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
 
   return (
     <div
-      className="relative -mx-12 h-[240px] stats:mx-0 stats:h-[300px]"
+      className="relative -mx-12 h-[240px] stats:mx-0 stats:h-[300px] [-webkit-tap-highlight-color:transparent] [&_.recharts-wrapper_*]:outline-none"
       style={{ maxWidth: 1000 }}
       data-cy="consumption-chart"
     >
-      <span className="absolute bottom-[100%] left-0">
+      <span className="absolute bottom-[100%] left-0 text-small">
         <strong>{data.unit}</strong>
       </span>
       {temperatureVisible && (
-        <span className="absolute bottom-[100%] right-0 hidden stats:block">
+        <span className="absolute bottom-[100%] right-0 hidden text-small stats:block">
           <strong>{t('statistics:temperature.unit')}</strong>
         </span>
       )}

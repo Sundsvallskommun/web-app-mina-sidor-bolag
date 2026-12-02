@@ -45,7 +45,7 @@ function ConsumptionControls(props: Readonly<ConsumptionControlsProps>) {
   const { showTimeInterval, timeInterval, onTimeIntervalChange, viewMode, onViewModeChange, yearsLegend } = props;
 
   return (
-    <div className="flex flex-col gap-40 md:gap-24 mb-32">
+    <div className="flex flex-col gap-40 md:gap-24">
       <div className="flex flex-col-reverse gap-40 md:flex-row md:gap-0 md:justify-between md:items-center">
         {showTimeInterval ? (
           <TimeIntervalSelector
@@ -134,24 +134,26 @@ export default function Consumption(props: ElectricityConsumptionProps) {
       {isFetching || isPreviousFetching ? (
         <Spinner className="mx-auto my-80" />
       ) : data?.measurementData?.[0]?.measurementPoints ? (
-        <div className="flex flex-col gap-56">
+        <div className="flex flex-col gap-32">
           <ConsumptionInformation data={data} />
 
-          <ConsumptionControls
-            showTimeInterval={showTimeInterval}
-            timeInterval={timeInterval}
-            onTimeIntervalChange={(interval) => setIsHourQuarter(interval === EnumTimeInterval.quarter)}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            yearsLegend={yearsLegend}
-          />
+          <div className="flex flex-col gap-40">
+            <ConsumptionControls
+              showTimeInterval={showTimeInterval}
+              timeInterval={timeInterval}
+              onTimeIntervalChange={(interval) => setIsHourQuarter(interval === EnumTimeInterval.quarter)}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              yearsLegend={yearsLegend}
+            />
 
-          <ConsumptionView
-            data={data}
-            viewMode={viewMode}
-            showTemperature={showTemperature}
-            onShowTemperatureChange={setShowTemperature}
-          />
+            <ConsumptionView
+              data={data}
+              viewMode={viewMode}
+              showTemperature={showTemperature}
+              onShowTemperatureChange={setShowTemperature}
+            />
+          </div>
         </div>
       ) : (
         <div data-cy="empty-response-container" className="w-full text-center my-56">

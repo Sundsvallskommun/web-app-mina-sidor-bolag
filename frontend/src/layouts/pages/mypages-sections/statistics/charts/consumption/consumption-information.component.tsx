@@ -25,12 +25,12 @@ function InformationCard(props: Readonly<InformationCardProps>) {
   const { icon, label, value, description, descriptionClassName = '', dataCy } = props;
 
   return (
-    <div className="flex-1 p-16 rounded-8 bg-background-color-mixin-1">
-      <div className="flex items-center gap-8 pb-12">
+    <div className="flex-1 px-16 py-12 stats:p-16 rounded-8 bg-background-color-mixin-1">
+      <div className="flex items-center gap-8 pb-8 stats:pb-12">
         <Icon icon={icon} size={22} />
         <p className="text-small text-secondary">{label}</p>
       </div>
-      <h4 className="text-h4-sm" data-cy={dataCy}>
+      <h4 className="text-base font-bold stats:text-h4-sm" data-cy={dataCy}>
         {value}
       </h4>
       <p className={`text-small ${descriptionClassName}`}>{description}</p>
@@ -46,7 +46,7 @@ export default function ConsumptionInformation(props: Readonly<ConsumptionInform
 
   if (data && isNormalYear(compareYear)) {
     return (
-      <div className="flex flex-col lg:flex-row gap-24 pt-56">
+      <div className="flex flex-col lg:flex-row gap-12 stats:gap-24 pt-32">
         <InformationCard
           icon={<BarChart />}
           label={t('statistics:consumption.total', { label: t('statistics:consumption.consumption') })}
@@ -78,7 +78,7 @@ export default function ConsumptionInformation(props: Readonly<ConsumptionInform
 
   return (
     data && (
-      <div className="flex flex-col lg:flex-row gap-24 pt-56">
+      <div className="flex flex-col lg:flex-row gap-12 stats:gap-24 pt-32">
         <InformationCard
           icon={<BarChart />}
           label={t('statistics:consumption.total', { label })}
