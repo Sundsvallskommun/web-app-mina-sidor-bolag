@@ -31,9 +31,16 @@ export interface ChartsProps {
   readonly allAgreementsTotalPages: number;
 }
 
+// The year view is requested with UTC boundaries, which are an hour off from the local year, and the API has left
+// out months at the edges of the window. Asking for a month extra on each side makes sure the whole year is inside
+// it. The extra months are dropped again when the response is filtered on the selected period.
+const YEAR_VIEW_PADDING_MONTHS = 1;
+
 const formatRequestBoundary = (date: dayjs.Dayjs, edge: 'start' | 'end', utcBoundaries: boolean): string => {
   if (utcBoundaries) {
-    const utcDay = dayjs.utc(date.format('YYYY-MM-DD'));
+    const padded =
+      edge === 'start' ? date.subtract(YEAR_VIEW_PADDING_MONTHS, 'month') : date.add(YEAR_VIEW_PADDING_MONTHS, 'month');
+    const utcDay = dayjs.utc(padded.format('YYYY-MM-DD'));
     const bounded = edge === 'start' ? utcDay.startOf('date') : utcDay.endOf('date');
     return bounded.format('YYYY-MM-DDTHH:mm:ss[Z]');
   }

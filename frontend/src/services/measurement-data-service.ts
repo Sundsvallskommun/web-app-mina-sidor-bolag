@@ -88,8 +88,8 @@ export const handleStatisticsMeasurementDataResponse: (
 
   const filterPointsToRange: (series: MeasurementSerie) => void = (series) => {
     // Prefer the period the user asked for. The dates echoed by the API are the request boundaries, which for a
-    // year are sent in UTC and therefore reach an hour into the next year in local time. Trusting them lets a
-    // point from January next year through, which then shows up as "jan" in the wrong year.
+    // year are wider than the year itself. Trusting them lets a point from January next year through, which then
+    // shows up as "jan" in the wrong year.
     const rangeFrom = requestedPeriod?.fromDate ?? data?.fromDate;
     const rangeTo = requestedPeriod ? requestedPeriod.toDate : data?.toDate;
     if (!rangeFrom || !series?.measurementPoints) {
@@ -98,10 +98,13 @@ export const handleStatisticsMeasurementDataResponse: (
     // Compare on day boundaries so a date-only toDate (parsed as midnight) still covers the whole day.
     const from = dayjs(rangeFrom).startOf('day');
     const to = rangeTo ? dayjs(rangeTo).endOf('day') : undefined;
-    series.measurementPoints = series.measurementPoints.filter((point) => {
-      const timestamp = dayjs(point.timestamp);
-      return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
-    });
+    // Sorted, since the order of the points is the order of the bars and the API gives no guarantee.
+    series.measurementPoints = series.measurementPoints
+      .filter((point) => {
+        const timestamp = dayjs(point.timestamp);
+        return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
+      })
+      .sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf());
   };
 
   const measurementData =
@@ -136,7 +139,7 @@ export const handleStatisticsMeasurementDataResponse: (
 
   return {
     category: data?.category,
-    formattedDate: getFormattedDate(data?.aggregateOn, data.fromDate),
+    formattedDate: getFormattedDate(data?.aggregateOn, requestedPeriod?.fromDate ?? data.fromDate),
     aggregatedOn: data?.aggregateOn,
     measurementData: measurementData,
     correctedUsageData: correctedUsageData,
