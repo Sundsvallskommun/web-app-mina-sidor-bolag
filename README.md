@@ -75,14 +75,6 @@ redigera `.env.development.local` för behov. URLer, nycklar och cert behöver f
 - `SAML_IDP_PUBLIC_CERT` ska stämma överens med IDPens cert
 - `SAML_PRIVATE_KEY` och `SAML_PUBLIC_KEY` behöver bara fyllas i korrekt om man kör mot en riktig IDP
 
-5. Initiera eventuell databas för backend
-
-```
-cd backend
-yarn prisma:generate
-yarn prisma:migrate
-```
-
 ### Hantera organisationer
 
 För att lägga till en organisation måste du ange dess id i listan i `frontend/src/utils/app-organizations.ts`.  
@@ -96,6 +88,40 @@ Se till att README och `/backend/src/config/api-config.ts` matchar och justera u
 **För backend**, i `/backend` kör `yarn generate:contracts` för att få ned de senaste datamodellerna för samtliga api:er -- Justera om så behövs utifrån de uppdaterade modellerna
 
 **För frontend**, se till att backend är igång (`yarn dev`), i `/frontend` kör `yarn generate:contracts` för att synca backend med frontend -- Justera om så behövs utifrån de uppdaterade modellerna
+
+### Session-hantering och Redis
+
+Backend använder `express-session` för sessionshantering. Redis aktiveras genom att sätta `REDIS_HOST`.
+
+| Konfiguration                               | Session store                        | Rekommenderad miljö   |
+| ------------------------------------------- | ------------------------------------ | --------------------- |
+| `REDIS_HOST` satt                           | Redis                                | OpenShift / multi-pod |
+| `REDIS_HOST` ej satt                        | Filbaserad store (`./data/sessions`) | Lokal utveckling      |
+| `REDIS_HOST` ej satt, `SESSION_MEMORY=true` | In-memory store                      | Lokal utveckling      |
+
+Med Redis blir backend stateless så att flera poddar kan köras. OAuth-token mot API-gatewayn delas då också mellan poddarna via Redis, och ett lås ser till att bara en podd hämtar ny token åt gången (`src/services/api-token.service.ts`). Utan Redis cachas token i minnet per instans.
+
+Följande miljövariabler sätts via Deployment / Helm / ArgoCD:
+
+```
+REDIS_HOST=<redis-hostname>
+REDIS_PORT=6379            # valfri, default 6379
+REDIS_PASSWORD=<secret>
+```
+
+Om `REDIS_HOST` är satt måste Redis gå att nå vid start, annars startar inte applikationen.
+
+Lokal utveckling kräver ingen Redis, samma kodbas används i alla miljöer.
+
+### Liveness-routes
+
+Backend svarar på `GET /health` (utan `BASE_URL_PREFIX`) och frontend på `GET /api/health` med `{ "status": "OK" }` utan att anropa några beroenden. Dessa används som liveness-probes i OpenShift. `GET /api/health/up` i frontend anropar backend via `INTERNAL_API_URL` och kontrollerar hela kedjan.
+
+`INTERNAL_API_URL` används bara server-side och ska peka direkt på backend-servicen i namespacet (t.ex. `http://<app>-backend:3000/api`), inte på den publika routen i `NEXT_PUBLIC_API_URL`. Timeout för anropet styrs med `HEALTH_REQUEST_TIMEOUT_MS` (default 3000).
+
+### Miljövariabler i frontend-imagen
+
+`NEXT_PUBLIC_*` byggs in som platshållare från `frontend/.env-cicd` och ersätts av `frontend/entrypoint.sh` när containern startar. En ny variabel måste läggas till i båda filerna, och jämförelser på värdena (t.ex. feature-flaggor) ska göras via `src/utils/runtime-env.ts`.
 
 ## Git Hooks
 

@@ -20,7 +20,6 @@ envalid.cleanEnv(process.env, {
   HEALTH_AUTH: envalid.bool(),
   HEALTH_USERNAME: authDependent(),
   HEALTH_PASSWORD: authDependent(),
-  NEXT_PUBLIC_FEATURE_AI_ASSISTANT: envalid.bool(),
 });
 
 module.exports = withBundleAnalyzer({
@@ -47,5 +46,11 @@ module.exports = withBundleAnalyzer({
   },
   async rewrites() {
     return [{ source: '/napi/:path*', destination: '/api/:path*' }];
+  },
+  async redirects() {
+    return [
+      { source: '/:locale(sv)?/privat', destination: '/privat/oversikt', permanent: false },
+      { source: '/:locale(sv)?/foretag', destination: '/foretag/oversikt', permanent: false },
+    ];
   },
 });

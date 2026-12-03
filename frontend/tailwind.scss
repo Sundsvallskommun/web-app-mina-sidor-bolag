@@ -59,14 +59,16 @@ body {
   flex-direction: column;
 }
 
-@media (max-width: 500px) {
-  .recharts-cartesian-axis-ticks {
-    @apply text-xs !important;
-  }
-}
-
 .root-container {
   @apply flex flex-col items-center bg-background-100;
+}
+
+// Statistics page uses the content background on mobile for chart contrast.
+// 599px = just below the `stats` screen in tailwind.config.js.
+@media (max-width: 599px) {
+  .root-container:has([data-page='statistics']) {
+    @apply bg-background-content;
+  }
 }
 
 @layer components {
@@ -121,6 +123,65 @@ body {
 
     &-cookie-consent-btn-wrapper .sk-btn-primary:hover {
       background-color: var(--sk-colors-primary-surface-hover);
+    }
+
+    // AI-assistenten Milo: burgundy header (also the docked bar you click to open) and pink preset-question bubbles.
+    &-ai-corner-module {
+      .sk-ai-corner-module-header {
+        background-color: #600724;
+        color: var(--sk-colors-light-primary);
+
+        // Dark mode swaps to pink with burgundy text, like the charts do.
+        .dark & {
+          background-color: #fae9e7;
+          color: #600724;
+
+          .white-spinner > svg {
+            stroke: #600724;
+          }
+        }
+      }
+
+      .sk-ai-corner-module-feed-questions .sk-ai-bubble {
+        background-color: #fae9e7;
+        color: #600724;
+
+        // The tail is drawn with a box-shadow in --tw-shadow-color, set on the tail element itself.
+        .sk-ai-bubble-tail {
+          --tw-shadow-color: #fae9e7;
+        }
+
+        &:hover {
+          background-color: #f3d6d2;
+
+          .sk-ai-bubble-tail {
+            --tw-shadow-color: #f3d6d2;
+          }
+        }
+      }
+
+      .sk-ai-feed-entry-container {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .sk-ai-markdown {
+        min-width: 0;
+
+        table {
+          display: block;
+          max-width: 100%;
+          overflow-x: auto;
+          border-collapse: collapse;
+        }
+
+        th,
+        td {
+          @apply border-1 border-divider px-8 py-4 text-left align-top;
+          overflow-wrap: normal;
+          min-width: 8rem;
+        }
+      }
     }
   }
 }

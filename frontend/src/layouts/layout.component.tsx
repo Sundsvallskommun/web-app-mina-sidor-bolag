@@ -10,6 +10,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { CornerAssistant } from '@components/corner-assistant/corner-assistant.component';
 import { User } from '@interfaces/user';
+import { isEnvEnabled } from '@utils/runtime-env';
 
 export function Layout({ title, children }: { title: string; children: React.ReactNode }) {
   const { set: setMatomo } = useLocalStorageValue('matomoIsActive');
@@ -132,6 +133,27 @@ export function Layout({ title, children }: { title: string; children: React.Rea
                     }}
                   />
                 </Footer.ListItem>
+
+                {customerEngagements.includes('5564786647') && (
+                  <Footer.ListItem>
+                    <Trans
+                      i18nKey="organization:5564786647.terms"
+                      components={{
+                        Link: <NextLink href={t('organization:5564786647.termsUrl')} variant="tertiary" external />,
+                      }}
+                    />
+                  </Footer.ListItem>
+                )}
+                {customerEngagements.includes('5565027223') && (
+                  <Footer.ListItem>
+                    <Trans
+                      i18nKey="organization:5565027223.terms"
+                      components={{
+                        Link: <NextLink href={t('organization:5565027223.termsUrl')} variant="tertiary" external />,
+                      }}
+                    />
+                  </Footer.ListItem>
+                )}
               </Footer.List>
               <Footer.List>
                 <Footer.ListItem className="text-label-medium">{t('layout:aboutContent')}</Footer.ListItem>
@@ -220,7 +242,7 @@ export function Layout({ title, children }: { title: string; children: React.Rea
         resetConsentOnInit={false}
         onConsent={cookieConsentHandler}
       />
-      {ownsFacilities && process.env.NEXT_PUBLIC_FEATURE_AI_ASSISTANT === 'true' ? <CornerAssistant /> : null}
+      {ownsFacilities && isEnvEnabled(process.env.NEXT_PUBLIC_FEATURE_AI_ASSISTANT) ? <CornerAssistant /> : null}
     </>
   );
 }

@@ -1,194 +1,120 @@
 'use client';
 
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, BarShapeProps } from 'recharts';
-import CustomTooltip from '@layouts/pages/mypages-sections/statistics/charts/custom-tooltip.component';
-import { useFormContext } from 'react-hook-form';
+import { ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  useStatisticsFilter,
+  useStatisticsPeriod,
+} from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
 import { MergedStatisticsMeasurementData, StatisticsMeasurementData } from '@interfaces/measurement-data';
-import React from 'react';
 import { useDarkMode, useMediaQuery } from 'usehooks-ts';
 import { chartColors } from '@utils/chart-colors.const';
-import { makeMask } from '../../mask.component';
+import {
+  addTemperatureToMeasurementPoints,
+  canShowTemperature,
+  fillChartPeriod,
+} from '@services/measurement-data-service';
+import { isNormalYear } from '@utils/normal-year';
+import { useTranslation } from 'react-i18next';
+import { AboveBarTooltip } from './above-bar-tooltip.component';
+import { BarSeries } from './bar-series.component';
+import {
+  AXIS_FONT_SIZE,
+  TEMPERATURE_AXIS_WIDTH,
+  Y_AXIS_TICK_OFFSET,
+  calculateYAxisDomain,
+  getBarCategoryGap,
+  getMaxBarValue,
+  getYAxisWidth,
+  mobileTickFormatter,
+} from './consumption-chart.utils';
 
 export interface ConsumptionChartProps {
   data: StatisticsMeasurementData | MergedStatisticsMeasurementData | undefined;
+  showTemperature?: boolean;
 }
 
-const calculateYAxisDomain = (dataMax: number) => {
-  if (dataMax > 0 && dataMax < 10) {
-    return Math.floor(dataMax) + 2;
-  }
-  if (dataMax > 10 && dataMax < 100) {
-    return (Math.floor(dataMax / 10) + 1) * 10;
-  }
-  if (dataMax > 100 && dataMax < 1000) {
-    return (Math.floor(dataMax / 100) + 1) * 100;
-  }
-  return (Math.floor(dataMax / 1000) + 1) * 1000;
-};
-
-interface SingleBarProps {
-  isDarkMode: boolean;
-}
-
-const SingleBar = ({ isDarkMode }: SingleBarProps) => (
-  <Bar
-    className="dark:bg-background-content"
-    dataKey="value"
-    fill={isDarkMode ? chartColors.singleBar.dark.fill : chartColors.singleBar.light.fill}
-    radius={2}
-    stroke={isDarkMode ? chartColors.singleBar.dark.stroke : chartColors.singleBar.light.stroke}
-    strokeWidth="1"
-  />
-);
-
-interface QuarterlyBarsProps {
-  isDarkMode: boolean;
-}
-
-const barShape = (
-  props: BarShapeProps & {
-    index: number;
-    isDarkMode: boolean;
-    stroked?: boolean;
-    maskId?: string;
-    radius?: number;
-    gap?: number;
-  }
-) => {
-  const gap = props.gap ?? 4;
-  const r = props.radius ?? 2;
-  const width = Number(props.width);
-  const strokeWidth = props.stroked && width > 4 ? 1 : 0;
-
-  const fill = props.isDarkMode ? chartColors.stackBar.dark[props.index] : chartColors.stackBar.light[props.index];
-  const stroke = props.isDarkMode
-    ? chartColors.stackBar.borderDark[props.index]
-    : chartColors.stackBar.borderLight[props.index];
-
-  return (
-    <rect
-      mask={props.maskId ? `url(#${props.maskId})` : ''}
-      x={Number(props.x ?? 0)}
-      y={Number(props.y ?? 0)}
-      width={width}
-      height={Math.max(0, Number(props.height) - (gap + strokeWidth))}
-      rx={r}
-      ry={r}
-      fill={fill}
-      stroke={stroke}
-      strokeWidth={strokeWidth}
-    />
-  );
-};
-
-const QuarterlyBars = ({ isDarkMode }: QuarterlyBarsProps) => {
-  return (
-    <>
-      {makeMask('mask-stripe', 3, 2)}
-      {[0, 1, 2, 3].map((b, idx) => {
-        return (
-          <Bar
-            key={`bar-${b}`}
-            dataKey={`values[${idx}]`}
-            barSize={14}
-            stackId="a"
-            shape={(props) =>
-              barShape({
-                ...props,
-                index: idx,
-                isDarkMode,
-                stroked: true,
-                maskId: idx === 1 ? 'mask-stripe' : undefined,
-                radius: 2,
-                gap: 4,
-              })
-            }
-          />
-        );
-      })}
-    </>
-  );
-};
-
-interface PreviousValueBarProps {
-  isDarkMode: boolean;
-}
-
-const PreviousValueBar = ({ isDarkMode }: PreviousValueBarProps) => (
-  <Bar
-    dataKey="previousValue"
-    fill={isDarkMode ? chartColors.previousValue.dark.fill : chartColors.previousValue.light.fill}
-    radius={[4, 4, 0, 0]}
-    stroke={isDarkMode ? chartColors.previousValue.dark.stroke : chartColors.previousValue.light.stroke}
-    strokeWidth="1"
-  />
-);
-
-interface BarSeriesProps {
-  aggregatedOn?: string;
-  isDarkMode: boolean;
-  showPreviousYear: boolean;
-}
-
-const BarSeries = ({ aggregatedOn, isDarkMode, showPreviousYear }: BarSeriesProps) => (
-  <>
-    {aggregatedOn === 'QUARTER' ? <QuarterlyBars isDarkMode={isDarkMode} /> : <SingleBar isDarkMode={isDarkMode} />}
-    {showPreviousYear && <PreviousValueBar isDarkMode={isDarkMode} />}
-  </>
-);
+const TEMPERATURE_AXIS_ID = 'temperature';
 
 export const ConsumptionChart = (props: ConsumptionChartProps) => {
-  const isLargeDevice = useMediaQuery('(min-width: 480px)');
-  const { getValues } = useFormContext();
+  const isLargeDevice = useMediaQuery('(min-width: 600px)');
+  const compareYear = useStatisticsFilter((state) => state.compareYear);
+  const { fromDate } = useStatisticsPeriod();
   const { isDarkMode } = useDarkMode();
-  const { data } = props;
+  const { t } = useTranslation();
+  const { data, showTemperature = false } = props;
 
   if (!data?.measurementData) {
     return null;
   }
 
-  const showPreviousYear = Boolean(getValues().year);
+  const showPreviousYear = Boolean(compareYear);
+  const temperatureVisible = showTemperature && canShowTemperature(data);
+  const previousTemperatureVisible = temperatureVisible && showPreviousYear && !isNormalYear(compareYear);
+  const temperatureColor = isDarkMode ? chartColors.temperature.dark : chartColors.temperature.light;
+  const filledData = fillChartPeriod(data, fromDate);
+  const chartData = temperatureVisible
+    ? addTemperatureToMeasurementPoints(filledData)
+    : filledData.measurementData?.[0]?.measurementPoints;
+  const yAxisWidth = getYAxisWidth(getMaxBarValue(chartData));
 
   return (
-    <div className="relative" style={{ maxWidth: 1000, height: 500 }} data-cy="consumption-chart">
-      <span className="absolute bottom-[100%] left-0 hidden sm:block">
+    <div
+      className="relative -mx-12 h-[240px] stats:mx-0 stats:h-[300px] [-webkit-tap-highlight-color:transparent] [&_.recharts-wrapper_*]:outline-none"
+      style={{ maxWidth: 1000 }}
+      data-cy="consumption-chart"
+    >
+      <span className="absolute bottom-[100%] left-0 text-small">
         <strong>{data.unit}</strong>
       </span>
+      {temperatureVisible && (
+        <span className="absolute bottom-[100%] right-0 hidden text-small stats:block">
+          <strong>{t('statistics:temperature.unit')}</strong>
+        </span>
+      )}
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart
+        <ComposedChart
           width={1000}
           height={500}
-          data={data.measurementData[0]?.measurementPoints}
+          data={chartData}
           margin={{
             top: 0,
-            right: 0,
+            right: 2,
             left: 4,
             bottom: 4,
           }}
-          barCategoryGap={5}
+          barCategoryGap={getBarCategoryGap(data.aggregatedOn, isLargeDevice)}
+          barGap={isLargeDevice ? 2 : 1}
         >
           <XAxis
-            interval="preserveStartEnd"
-            axisLine={false}
+            interval={0}
+            axisLine={{ stroke: isDarkMode ? chartColors.xAxis.dark : chartColors.xAxis.light, strokeWidth: 0.5 }}
             tickLine={false}
             dataKey="chartTimestamp"
-            tick={{ fill: isDarkMode ? chartColors.xAxis.dark : chartColors.xAxis.light }}
+            tickFormatter={isLargeDevice ? undefined : mobileTickFormatter(data.aggregatedOn)}
+            tick={{ fill: isDarkMode ? chartColors.xAxis.dark : chartColors.xAxis.light, fontSize: AXIS_FONT_SIZE }}
           />
-          {isLargeDevice && (
-            <YAxis
-              dx={-50}
-              textAnchor="start"
-              axisLine={false}
-              tickLine={false}
-              domain={[0, calculateYAxisDomain]}
-              tick={{ fill: isDarkMode ? chartColors.yAxis.dark : chartColors.yAxis.light }}
-            />
-          )}
+          <YAxis
+            width={yAxisWidth}
+            // Left-align labels at the axis' left edge.
+            dx={-(yAxisWidth - Y_AXIS_TICK_OFFSET)}
+            textAnchor="start"
+            axisLine={false}
+            tickLine={false}
+            domain={[0, calculateYAxisDomain]}
+            tick={{
+              fill: isDarkMode ? chartColors.yAxis.dark : chartColors.yAxis.light,
+              fontSize: AXIS_FONT_SIZE,
+            }}
+          />
           <Tooltip
+            position={{ x: 0, y: 0 }}
+            wrapperStyle={{ zIndex: 10 }}
+            // The active slot is highlighted by dimming the other bars instead.
+            cursor={false}
             content={
-              <CustomTooltip
-                fromDate={getValues().fromDate}
-                year={getValues().year}
+              <AboveBarTooltip
+                fromDate={fromDate}
+                year={compareYear}
                 isConsumption={true}
                 aggregatedOn={data?.aggregatedOn}
                 active={undefined}
@@ -200,7 +126,48 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
             }
           />
           <BarSeries aggregatedOn={data?.aggregatedOn} isDarkMode={isDarkMode} showPreviousYear={showPreviousYear} />
-        </BarChart>
+          {temperatureVisible && (
+            <>
+              <YAxis
+                yAxisId={TEMPERATURE_AXIS_ID}
+                orientation="right"
+                hide={!isLargeDevice}
+                width={TEMPERATURE_AXIS_WIDTH}
+                // Right-align labels at the axis' right edge.
+                dx={TEMPERATURE_AXIS_WIDTH - Y_AXIS_TICK_OFFSET}
+                textAnchor="end"
+                domain={['auto', 'auto']}
+                axisLine={false}
+                tickLine={false}
+                tick={{
+                  fill: isDarkMode ? chartColors.yAxis.dark : chartColors.yAxis.light,
+                  fontSize: AXIS_FONT_SIZE,
+                }}
+              />
+              <Line
+                yAxisId={TEMPERATURE_AXIS_ID}
+                type="monotone"
+                dataKey="temperature"
+                stroke={temperatureColor}
+                strokeWidth={2}
+                dot={false}
+                connectNulls
+              />
+              {previousTemperatureVisible && (
+                <Line
+                  yAxisId={TEMPERATURE_AXIS_ID}
+                  type="monotone"
+                  dataKey="previousTemperature"
+                  stroke={temperatureColor}
+                  strokeDasharray="5 5"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls
+                />
+              )}
+            </>
+          )}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   );

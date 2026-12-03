@@ -6,6 +6,7 @@ import {
   MergedMeasurementPoints,
   MergedStatisticsMeasurementData,
   StatisticsMeasurementData,
+  TemperatureMeasurementPoints,
 } from '@interfaces/measurement-data';
 import dayjs, { Dayjs } from 'dayjs';
 import { InstalledBaseItem } from '@data-contracts/installedbase/data-contracts';
@@ -44,7 +45,16 @@ export const measurementDataByMonthHandler =
   (data: Data): { current: number; previous: number } =>
     handleMeasurementDataByMonthResponse(data, date);
 
-export const handleStatisticsMeasurementDataResponse: (data: Data) => StatisticsMeasurementData = (data) => {
+/** The period the user asked for, as local dates (YYYY-MM-DD) */
+export interface RequestedPeriod {
+  fromDate: string;
+  toDate: string;
+}
+
+export const handleStatisticsMeasurementDataResponse: (
+  data: Data,
+  requestedPeriod?: RequestedPeriod
+) => StatisticsMeasurementData = (data, requestedPeriod) => {
   const addTimestampToMeasurementPoint: (m: MeasurementPoints) => MeasurementPoints = (m) =>
     Object.assign(m, {
       chartTimestamp: formatMeasurementDates(m.timestamp ?? '', data.aggregateOn ?? ''),
@@ -77,16 +87,24 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
   };
 
   const filterPointsToRange: (series: MeasurementSerie) => void = (series) => {
-    if (!data?.fromDate || !series?.measurementPoints) {
+    // Prefer the period the user asked for. The dates echoed by the API are the request boundaries, which for a
+    // year are wider than the year itself. Trusting them lets a point from January next year through, which then
+    // shows up as "jan" in the wrong year.
+    const rangeFrom = requestedPeriod?.fromDate ?? data?.fromDate;
+    const rangeTo = requestedPeriod ? requestedPeriod.toDate : data?.toDate;
+    if (!rangeFrom || !series?.measurementPoints) {
       return;
     }
     // Compare on day boundaries so a date-only toDate (parsed as midnight) still covers the whole day.
-    const from = dayjs(data.fromDate).startOf('day');
-    const to = data.toDate ? dayjs(data.toDate).endOf('day') : undefined;
-    series.measurementPoints = series.measurementPoints.filter((point) => {
-      const timestamp = dayjs(point.timestamp);
-      return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
-    });
+    const from = dayjs(rangeFrom).startOf('day');
+    const to = rangeTo ? dayjs(rangeTo).endOf('day') : undefined;
+    // Sorted, since the order of the points is the order of the bars and the API gives no guarantee.
+    series.measurementPoints = series.measurementPoints
+      .filter((point) => {
+        const timestamp = dayjs(point.timestamp);
+        return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
+      })
+      .sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf());
   };
 
   const measurementData =
@@ -121,7 +139,7 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
 
   return {
     category: data?.category,
-    formattedDate: getFormattedDate(data?.aggregateOn, data.fromDate),
+    formattedDate: getFormattedDate(data?.aggregateOn, requestedPeriod?.fromDate ?? data.fromDate),
     aggregatedOn: data?.aggregateOn,
     measurementData: measurementData,
     correctedUsageData: correctedUsageData,
@@ -135,11 +153,8 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
   };
 };
 
-export const statisticsMeasurementDataHandler = (data: Data) => handleStatisticsMeasurementDataResponse(data);
-
-export const getAreaFromFacility = (facilities: InstalledBaseItem[] | undefined, facilityId: string): string => {
-  return facilities?.find((facility) => facility?.facilityId === facilityId)?.address?.city?.toLowerCase() ?? '';
-};
+export const statisticsMeasurementDataHandler = (data: Data, requestedPeriod?: RequestedPeriod) =>
+  handleStatisticsMeasurementDataResponse(data, requestedPeriod);
 
 export const getAddressesFromFacilities = (
   facilities: InstalledBaseItem[] | undefined,
@@ -356,7 +371,7 @@ export const mergeMeasurementDataSets = (
     return {
       ...rest,
       timestamp: currentDate,
-      chartTimestamp: (index + 1).toString(),
+      chartTimestamp: formatMeasurementDates(currentDate, aggregation),
       value: value ?? 0,
       previousValue: previousMeasurement?.value ?? 0,
     };
@@ -371,59 +386,100 @@ export const mergeMeasurementDataSets = (
           measurementPoints,
         },
       ],
+      previousTemperatureData: previous.temperatureData,
     };
   }
+};
+
+export const fillChartPeriod = <T extends StatisticsMeasurementData | MergedStatisticsMeasurementData>(
+  data: T,
+  fromDate: string
+): T => {
+  const aggregation = data.aggregatedOn;
+  const series = data.measurementData?.[0];
+  if (!aggregation || !fromDate || !series) {
+    return data;
+  }
+
+  const slotAggregation = aggregation === Aggregation.QUARTER ? Aggregation.HOUR : aggregation;
+  const length = getDataLength(slotAggregation, fromDate);
+  if (!length) {
+    return data;
+  }
+
+  const format = getDateFindFormat(slotAggregation);
+  const points: Array<MeasurementPoints | MergedMeasurementPoints> = series.measurementPoints ?? [];
+  const existingSlots = new Set(points.map((point) => dayjs(point.timestamp).format(format)));
+
+  const missingPoints = Array.from({ length }, (_, index) => getCurrentDate(index, fromDate, slotAggregation))
+    .filter((timestamp) => !existingSlots.has(dayjs(timestamp).format(format)))
+    .map((timestamp) => ({
+      timestamp,
+      chartTimestamp: formatMeasurementDates(timestamp, aggregation),
+      value: 0,
+      ...(aggregation === Aggregation.QUARTER ? { values: new Array(4).fill(0) } : {}),
+    }));
+
+  if (!missingPoints.length) {
+    return data;
+  }
+
+  const measurementPoints = [...points, ...missingPoints].sort(
+    (a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf()
+  );
+
+  return { ...data, measurementData: [{ ...series, measurementPoints }] } as T;
 };
 
 export const mergeCorrectedUsageDataSets = (
   current: StatisticsMeasurementData,
   fromDate: string
 ): MergedStatisticsMeasurementData | undefined =>
-  mergeMeasurementDataSets(current, { ...current, measurementData: current.correctedUsageData }, fromDate);
+  mergeMeasurementDataSets(
+    current,
+    { ...current, measurementData: current.correctedUsageData, temperatureData: undefined },
+    fromDate
+  );
 
-export const mergeTemperatureDataSets = (
-  current: StatisticsMeasurementData,
-  previous: StatisticsMeasurementData,
-  fromDate: string
-) => {
-  const aggregation = current.aggregatedOn;
-  if (!fromDate || !aggregation) {
-    return;
+const temperatureMatchFormat: Partial<Record<Aggregation, string>> = {
+  [Aggregation.QUARTER]: 'MM-DD HH',
+  [Aggregation.HOUR]: 'MM-DD HH',
+  [Aggregation.DAY]: 'MM-DD',
+  [Aggregation.MONTH]: 'MM',
+};
+
+const hasTemperaturePoints = (series: MeasurementSerie[] | undefined) => !!series?.[0]?.measurementPoints?.length;
+
+export const canShowTemperature = (data: StatisticsMeasurementData | MergedStatisticsMeasurementData | undefined) =>
+  !!data?.aggregatedOn &&
+  !!temperatureMatchFormat[data.aggregatedOn] &&
+  (hasTemperaturePoints(data.temperatureData) ||
+    ('previousTemperatureData' in data && hasTemperaturePoints(data.previousTemperatureData)));
+
+export const findTemperature = (
+  series: MeasurementSerie[] | undefined,
+  timestamp: string | undefined,
+  format: string
+) =>
+  series?.[0]?.measurementPoints?.find((t) => dayjs(t.timestamp).format(format) === dayjs(timestamp).format(format))
+    ?.value;
+
+export const addTemperatureToMeasurementPoints = (
+  data: StatisticsMeasurementData | MergedStatisticsMeasurementData
+): TemperatureMeasurementPoints[] => {
+  const points = data.measurementData?.[0]?.measurementPoints ?? [];
+  const format = data.aggregatedOn && temperatureMatchFormat[data.aggregatedOn];
+  if (!format) {
+    return points;
   }
 
-  const array = Array.from(new Array(getDataLength(aggregation, fromDate)));
+  const previousTemperatureData = 'previousTemperatureData' in data ? data.previousTemperatureData : undefined;
 
-  const measurementPoints: MergedMeasurementPoints[] = array.map((_, index) => {
-    const currentDate = getCurrentDate(index, fromDate, aggregation);
-    const format = getDateFindFormat(aggregation);
-
-    const currentMeasurement = current.temperatureData?.[0]?.measurementPoints?.find(
-      (point) => dayjs(point.timestamp).format(format) === dayjs(currentDate).format(format)
-    );
-    const previousMeasurement = previous.temperatureData?.[0]?.measurementPoints?.find(
-      (point) => dayjs(point.timestamp).format(format) === dayjs(currentDate).format(format)
-    );
-    const { value, ...rest } = currentMeasurement || {};
-    return {
-      ...rest,
-      timestamp: currentDate,
-      chartTimestamp: (index + 1).toString(),
-      value: value,
-      previousValue: previousMeasurement?.value,
-    };
-  });
-
-  if (current && measurementPoints?.length > 0) {
-    return {
-      ...current,
-      temperatureData: [
-        {
-          ...current.temperatureData?.[0],
-          measurementPoints,
-        },
-      ],
-    } as MergedStatisticsMeasurementData;
-  }
+  return points.map((point) => ({
+    ...point,
+    temperature: findTemperature(data.temperatureData, point.timestamp, format),
+    previousTemperature: findTemperature(previousTemperatureData, point.timestamp, format),
+  }));
 };
 
 const formatUnit = (unit?: string) => {
