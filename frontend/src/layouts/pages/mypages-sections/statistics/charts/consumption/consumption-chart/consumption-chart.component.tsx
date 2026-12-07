@@ -16,6 +16,7 @@ import {
 import { isNormalYear } from '@utils/normal-year';
 import { useTranslation } from 'react-i18next';
 import { AboveBarTooltip } from './above-bar-tooltip.component';
+import { BarHaptics } from './bar-haptics.component';
 import { BarSeries } from './bar-series.component';
 import {
   AXIS_FONT_SIZE,
@@ -125,6 +126,7 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
               />
             }
           />
+          <BarHaptics />
           <BarSeries aggregatedOn={data?.aggregatedOn} isDarkMode={isDarkMode} showPreviousYear={showPreviousYear} />
           {temperatureVisible && (
             <>
