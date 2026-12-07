@@ -26,9 +26,9 @@ export const EntryLayout: React.FC<{
         >
           <LogoGroup
             wrapperClasses="justify-self-center"
-            logoClasses={cx(`text-black w-[7.7rem] h-[3.6rem] lg:h-[5rem] lg:w-[10rem] mb-32 lg:mb-48`, logoClasses)}
+            logoClasses={cx(`text-black h-[3.6rem] lg:h-[5rem] mb-32 lg:mb-48`, logoClasses)}
             organizations={appOrganizations}
-            width={100}
+            width={110}
             height={50}
           />
           <div className="justify-self-center">{children}</div>

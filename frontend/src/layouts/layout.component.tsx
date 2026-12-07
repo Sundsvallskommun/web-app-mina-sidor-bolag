@@ -69,7 +69,7 @@ export function Layout({ title, children }: { title: string; children: React.Rea
         <Footer className="bg-background-200">
           <Footer.Content>
             <Footer.LogoWrapper>
-              <Logotypes height={50} width={100} />
+              <Logotypes height={50} width={110} />
             </Footer.LogoWrapper>
             <Footer.ListWrapper className="desktop:ml-80 gap-x-80 [&_.sk-footer-list-item]:w-full">
               <Footer.List>

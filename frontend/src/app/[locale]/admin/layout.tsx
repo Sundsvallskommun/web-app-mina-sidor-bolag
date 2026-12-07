@@ -39,7 +39,7 @@ export default function AdminLayout({ children }: Readonly<AdminLayoutProps>) {
       <Header
         wrapperClasses="py-16"
         title={appName()}
-        logo={<LogoGroup organizations={appOrganizations} height={50} width={100} />}
+        logo={<LogoGroup organizations={appOrganizations} height={50} width={110} />}
       >
         <Button
           variant="tertiary"
