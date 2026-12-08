@@ -10,7 +10,7 @@ import { isNormalYear } from '@utils/normal-year';
 import { useApi } from '@services/api-service';
 import dayjs from 'dayjs';
 import { AgreementData } from '@interfaces/agreement';
-import { Aggregation, Category } from '@interfaces/measurement-data';
+import { Aggregation, Category, Data } from '@interfaces/measurement-data';
 import { ExportStatisticsButton } from '@layouts/pages/mypages-sections/statistics/export-statistics-button/export-statistics-button.component';
 import { OnlyTrade } from '../../overview/consumption/only-trade.component';
 import { EventLog } from '@layouts/pages/mypages-sections/statistics/event-log/event-log.component';
@@ -31,9 +31,16 @@ export interface ChartsProps {
   readonly allAgreementsTotalPages: number;
 }
 
+// The year view is requested with UTC boundaries, which are an hour off from the local year, and the API has left
+// out months at the edges of the window. Asking for a month extra on each side makes sure the whole year is inside
+// it. The extra months are dropped again when the response is filtered on the selected period.
+const YEAR_VIEW_PADDING_MONTHS = 1;
+
 const formatRequestBoundary = (date: dayjs.Dayjs, edge: 'start' | 'end', utcBoundaries: boolean): string => {
   if (utcBoundaries) {
-    const utcDay = dayjs.utc(date.format('YYYY-MM-DD'));
+    const padded =
+      edge === 'start' ? date.subtract(YEAR_VIEW_PADDING_MONTHS, 'month') : date.add(YEAR_VIEW_PADDING_MONTHS, 'month');
+    const utcDay = dayjs.utc(padded.format('YYYY-MM-DD'));
     const bounded = edge === 'start' ? utcDay.startOf('date') : utcDay.endOf('date');
     return bounded.format('YYYY-MM-DDTHH:mm:ss[Z]');
   }
@@ -94,6 +101,15 @@ export default function Charts({
     );
   }, [toDate, year, useUtcBoundaries]);
 
+  // The selected period shifted to the comparison year, as local dates
+  const previousPeriod = useMemo(() => {
+    const shiftToCompareYear = (date: string) =>
+      dayjs(date)
+        .subtract(Number.parseInt(dayjs(date).format('YYYY')) - Number.parseInt(year), 'year')
+        .format('YYYY-MM-DD');
+    return { fromDate: shiftToCompareYear(fromDate), toDate: shiftToCompareYear(toDate) };
+  }, [fromDate, toDate, year]);
+
   const buildParamsString = (
     categoryParam: string,
     facilityIds: string[],
@@ -127,7 +143,7 @@ export default function Charts({
   const { data: measurementData, isFetching: isFetchingMeasurementData } = useApi({
     url: `/measurementdata?${paramsString}`,
     method: 'get',
-    dataHandler: statisticsMeasurementDataHandler,
+    dataHandler: (data: Data) => statisticsMeasurementDataHandler(data, { fromDate, toDate }),
     queryKey: ['statistics', facilityIds, paramsString],
     queryOptions: {
       enabled:
@@ -142,7 +158,7 @@ export default function Charts({
   const { data: previousMeasurementData, isFetching: isPreviousFetching } = useApi({
     url: `/measurementdata?${paramsPreviousString}`,
     method: 'get',
-    dataHandler: statisticsMeasurementDataHandler,
+    dataHandler: (data: Data) => statisticsMeasurementDataHandler(data, previousPeriod),
     queryKey: ['previousStatistics', year, paramsPreviousString],
     queryOptions: {
       enabled: !!year && !normalYearComparison,
@@ -177,15 +193,15 @@ export default function Charts({
 
   return (
     <>
-      <div className="sm:bg-background-content sm:rounded-cards sm:shadow-50 mt-24 sm:py-40 sm:px-20 lg:px-32">
-        <h2 className="text-h4-md sm:hidden">
+      <div className="mt-24 stats:bg-background-content stats:rounded-cards stats:shadow-50 stats:py-40 stats:px-20 lg:px-32">
+        <h2 className="text-h4-md stats:hidden">
           {t('statistics:overview.titleWithType', { facilityType: facilityType?.toLowerCase() ?? '' })}
         </h2>
-        <h2 className="text-h4-lg hidden sm:block mb-32">{t('statistics:overview.title')}</h2>
+        <h2 className="text-h4-lg hidden stats:block mb-32">{t('statistics:overview.title')}</h2>
 
-        <p className="sm:hidden first-letter:uppercase">{periodAndAddress}</p>
+        <p className="stats:hidden first-letter:uppercase">{periodAndAddress}</p>
 
-        <div className="sm:block hidden">
+        <div className="stats:block hidden">
           <StatisticsFilter
             allAgreements={{
               isDone: isAllAgreementsDone,

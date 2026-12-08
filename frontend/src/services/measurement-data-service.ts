@@ -45,7 +45,16 @@ export const measurementDataByMonthHandler =
   (data: Data): { current: number; previous: number } =>
     handleMeasurementDataByMonthResponse(data, date);
 
-export const handleStatisticsMeasurementDataResponse: (data: Data) => StatisticsMeasurementData = (data) => {
+/** The period the user asked for, as local dates (YYYY-MM-DD) */
+export interface RequestedPeriod {
+  fromDate: string;
+  toDate: string;
+}
+
+export const handleStatisticsMeasurementDataResponse: (
+  data: Data,
+  requestedPeriod?: RequestedPeriod
+) => StatisticsMeasurementData = (data, requestedPeriod) => {
   const addTimestampToMeasurementPoint: (m: MeasurementPoints) => MeasurementPoints = (m) =>
     Object.assign(m, {
       chartTimestamp: formatMeasurementDates(m.timestamp ?? '', data.aggregateOn ?? ''),
@@ -78,16 +87,24 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
   };
 
   const filterPointsToRange: (series: MeasurementSerie) => void = (series) => {
-    if (!data?.fromDate || !series?.measurementPoints) {
+    // Prefer the period the user asked for. The dates echoed by the API are the request boundaries, which for a
+    // year are wider than the year itself. Trusting them lets a point from January next year through, which then
+    // shows up as "jan" in the wrong year.
+    const rangeFrom = requestedPeriod?.fromDate ?? data?.fromDate;
+    const rangeTo = requestedPeriod ? requestedPeriod.toDate : data?.toDate;
+    if (!rangeFrom || !series?.measurementPoints) {
       return;
     }
     // Compare on day boundaries so a date-only toDate (parsed as midnight) still covers the whole day.
-    const from = dayjs(data.fromDate).startOf('day');
-    const to = data.toDate ? dayjs(data.toDate).endOf('day') : undefined;
-    series.measurementPoints = series.measurementPoints.filter((point) => {
-      const timestamp = dayjs(point.timestamp);
-      return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
-    });
+    const from = dayjs(rangeFrom).startOf('day');
+    const to = rangeTo ? dayjs(rangeTo).endOf('day') : undefined;
+    // Sorted, since the order of the points is the order of the bars and the API gives no guarantee.
+    series.measurementPoints = series.measurementPoints
+      .filter((point) => {
+        const timestamp = dayjs(point.timestamp);
+        return !timestamp.isBefore(from) && !(to && timestamp.isAfter(to));
+      })
+      .sort((a, b) => dayjs(a.timestamp).valueOf() - dayjs(b.timestamp).valueOf());
   };
 
   const measurementData =
@@ -122,7 +139,7 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
 
   return {
     category: data?.category,
-    formattedDate: getFormattedDate(data?.aggregateOn, data.fromDate),
+    formattedDate: getFormattedDate(data?.aggregateOn, requestedPeriod?.fromDate ?? data.fromDate),
     aggregatedOn: data?.aggregateOn,
     measurementData: measurementData,
     correctedUsageData: correctedUsageData,
@@ -136,7 +153,8 @@ export const handleStatisticsMeasurementDataResponse: (data: Data) => Statistics
   };
 };
 
-export const statisticsMeasurementDataHandler = (data: Data) => handleStatisticsMeasurementDataResponse(data);
+export const statisticsMeasurementDataHandler = (data: Data, requestedPeriod?: RequestedPeriod) =>
+  handleStatisticsMeasurementDataResponse(data, requestedPeriod);
 
 export const getAddressesFromFacilities = (
   facilities: InstalledBaseItem[] | undefined,
