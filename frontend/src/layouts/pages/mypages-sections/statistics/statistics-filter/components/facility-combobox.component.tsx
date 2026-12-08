@@ -1,6 +1,6 @@
 'use client';
 
-import { Combobox } from '@sk-web-gui/react';
+import { Combobox, cx } from '@sk-web-gui/react';
 import { useTranslation } from 'react-i18next';
 
 export interface FacilityComboboxProps {
@@ -27,6 +27,16 @@ export const FacilityCombobox = ({
   const allFacilityIds = groups.flatMap((group) => group.facilities);
   const allSelected = allFacilityIds.length > 1 && allFacilityIds.every((id) => value.includes(id));
 
+  // Shown instead of the selected facility ids
+  const getSummary = () => {
+    if (allSelected) return t('statistics:selectAll');
+    if (value.length > 0) {
+      return t('statistics:facilitySelection', { count: value.length, total: allFacilityIds.length });
+    }
+    return undefined;
+  };
+  const summary = getSummary();
+
   const handleChange = (selected: string[]) => {
     const selectAllChecked = selected.includes(SELECT_ALL);
     if (selectAllChecked && !allSelected) {
@@ -40,7 +50,7 @@ export const FacilityCombobox = ({
 
   return (
     <Combobox
-      className="w-full"
+      className="group w-full"
       size={size}
       multiple
       value={allSelected ? [SELECT_ALL, ...value] : value}
@@ -49,7 +59,20 @@ export const FacilityCombobox = ({
       placeholder={t('statistics:chooseFacility')}
       searchPlaceholder={t('statistics:chooseFacility')}
     >
-      <Combobox.Input className="w-full" />
+      {/* The combobox sets data-showvalue while it shows the selected values, i.e. when it is closed */}
+      <Combobox.Input className={cx('w-full', summary && 'group-data-[showvalue]:!text-transparent')} />
+      {summary && (
+        <span
+          aria-hidden
+          data-cy="facility-select-summary"
+          className={cx(
+            'pointer-events-none absolute top-1/2 hidden -translate-y-1/2 truncate font-bold group-data-[showvalue]:block',
+            size === 'sm' ? 'left-14 right-36 text-input-small' : 'left-18 right-44 text-input-medium'
+          )}
+        >
+          {summary}
+        </span>
+      )}
       <Combobox.List key={optionsKey}>
         {allFacilityIds.length > 1 && (
           <Combobox.Option
