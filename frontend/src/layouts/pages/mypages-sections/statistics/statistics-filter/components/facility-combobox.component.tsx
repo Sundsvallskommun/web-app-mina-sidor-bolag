@@ -30,7 +30,7 @@ export const FacilityCombobox = ({
   // Shown instead of the selected facility ids
   const getSummary = () => {
     if (allSelected) return t('statistics:selectAll');
-    if (value.length > 0) {
+    if (value.length > 1) {
       return t('statistics:facilitySelection', { count: value.length, total: allFacilityIds.length });
     }
     return undefined;
