@@ -133,7 +133,7 @@ export default function Consumption(props: ElectricityConsumptionProps) {
       </p>
       {isFetching || isPreviousFetching ? (
         <Spinner className="mx-auto my-80" />
-      ) : data?.measurementData?.[0]?.measurementPoints ? (
+      ) : data?.measurementData?.[0]?.measurementPoints?.length ? (
         <div className="flex flex-col gap-32">
           <ConsumptionInformation data={data} />
 
