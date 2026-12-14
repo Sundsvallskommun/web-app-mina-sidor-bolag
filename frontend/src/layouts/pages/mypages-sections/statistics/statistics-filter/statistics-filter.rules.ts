@@ -52,9 +52,16 @@ export const getFacilitiesForType = (
 ): StatisticsFacility[] =>
   facilityType ? facilities.filter((facility) => toFacilityType(facility.type) === facilityType) : [];
 
-export const groupFacilitiesByAddress = (facilities: StatisticsFacility[]): FacilityGroup[] => {
+export const isActiveFacility = (facility: StatisticsFacility, today: Dayjs = dayjs()): boolean =>
+  !facility.facilityCommitmentEndDate || !dayjs(facility.facilityCommitmentEndDate).isBefore(today, 'day');
+
+export const groupFacilitiesByAddress = (facilities: StatisticsFacility[], today: Dayjs = dayjs()): FacilityGroup[] => {
+  const activeFirst = [
+    ...facilities.filter((facility) => isActiveFacility(facility, today)),
+    ...facilities.filter((facility) => !isActiveFacility(facility, today)),
+  ];
   const groups = new Map<string, string[]>();
-  for (const facility of facilities) {
+  for (const facility of activeFirst) {
     if (!facility.facilityId) continue;
     const address = facility.address?.street ?? '';
     if (!groups.has(address)) groups.set(address, []);
