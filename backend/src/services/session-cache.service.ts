@@ -27,8 +27,11 @@ export async function populateRepresentingCache(req: RequestWithUser, user: User
   });
 }
 
+type CachedRelations = { customerNumber: string[]; customerRelations: CustomerRelation[] };
+
 export class SessionCacheService {
   private readonly apiService = new ApiService();
+  private readonly relationRequests = new Map<string, Promise<CachedRelations>>();
 
   private handleCustomerRelationsError(error: any): void {
     if (error.status === 404) {
@@ -47,15 +50,28 @@ export class SessionCacheService {
 
   public async cacheRelations(req: RequestWithUser): Promise<void> {
     req.session.cache ??= {};
-    const delegations = req.session.cache.delegations ?? [];
-    const allRelations: CustomerRelation[] = [];
-    const allCustomerNumbers = new Set<string>();
     const { representing } = req.session ?? {};
 
     if (req.session.cache.relations?.customerRelations.length > 0) return;
 
     const partyId = getRepresentingPartyId(representing);
     if (!partyId) throw new HttpException(400, 'Representing partyId not available');
+
+    // Keyed on party too, so a switch never gets the previous party's relations
+    const key = `${req.sessionID}:${partyId}`;
+    let request = this.relationRequests.get(key);
+    if (!request) {
+      request = this.fetchRelations(req, partyId).finally(() => this.relationRequests.delete(key));
+      this.relationRequests.set(key, request);
+    }
+
+    req.session.cache.relations = await request;
+  }
+
+  private async fetchRelations(req: RequestWithUser, partyId: string): Promise<CachedRelations> {
+    const delegations = req.session.cache.delegations ?? [];
+    const allRelations: CustomerRelation[] = [];
+    const allCustomerNumbers = new Set<string>();
 
     try {
       const url = `/customer/${MUNICIPALITY_ID}/relations/${partyId}`;
@@ -100,7 +116,7 @@ export class SessionCacheService {
       }
     }
 
-    req.session.cache.relations = {
+    return {
       customerRelations: allRelations,
       customerNumber: Array.from(allCustomerNumbers),
     };
