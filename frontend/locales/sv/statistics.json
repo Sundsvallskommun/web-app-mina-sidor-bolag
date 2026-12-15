@@ -53,7 +53,7 @@
     "unit": "°C"
   },
   "highestValue": {
-    "show": "Visa högsta mätvärde"
+    "show": "Visa endast högsta förbrukning"
   },
   "export": "Exportera statistik",
   "onlyTrade": {
