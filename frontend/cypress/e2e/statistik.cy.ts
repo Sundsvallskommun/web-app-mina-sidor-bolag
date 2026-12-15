@@ -147,12 +147,13 @@ describe('Statistik', () => {
 
     cy.get('[data-cy="compare-year-select"]').should('exist');
 
-    cy.get('[data-cy="show-highest-checkbox"]').check({ force: true });
+    cy.get('[data-cy="show-highest-checkbox"]').closest('label').click();
     cy.get('[data-cy="show-highest-checkbox"]').should('be.checked');
     cy.get('[data-cy="compare-year-select"]').should('not.exist');
     cy.get('[data-cy="consumption-chart"]').should('exist');
 
-    cy.get('[data-cy="show-highest-checkbox"]').uncheck({ force: true });
+    cy.get('[data-cy="show-highest-checkbox"]').closest('label').click();
+    cy.get('[data-cy="show-highest-checkbox"]').should('not.be.checked');
     cy.get('[data-cy="compare-year-select"]').should('exist');
   });
 
