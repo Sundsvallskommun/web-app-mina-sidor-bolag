@@ -436,6 +436,19 @@ export const fillChartPeriod = <T extends StatisticsMeasurementData | MergedStat
   return { ...data, measurementData: [{ ...series, measurementPoints }] } as T;
 };
 
+/**
+ * Keeps the value of the highest point and removes the values of the others. The points themselves are kept, so
+ * the chart still has every period on its axis. Points that share the highest value are all kept.
+ */
+export const keepHighestValue = <T extends { value?: number }>(points: T[]): T[] => {
+  const values = points.map((point) => point.value).filter((value): value is number => value !== undefined);
+  if (!values.length) {
+    return points;
+  }
+  const highest = Math.max(...values);
+  return points.map((point) => (point.value === highest ? point : { ...point, value: undefined }));
+};
+
 export const mergeCorrectedUsageDataSets = (
   current: StatisticsMeasurementData,
   fromDate: string
