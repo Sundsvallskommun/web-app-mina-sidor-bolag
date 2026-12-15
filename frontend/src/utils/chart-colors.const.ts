@@ -13,8 +13,8 @@ export const chartColors = {
       stroke: '#A06A7C',
     },
     dark: {
-      fill: '#A06A7C',
-      stroke: '#A06A7C',
+      fill: '#BF9CA7',
+      stroke: '#BF9CA7',
     },
   },
   stackBar: {

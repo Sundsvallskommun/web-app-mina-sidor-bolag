@@ -24,7 +24,7 @@ export const DefaultLayout = ({ children }: DefaultLayoutProps) => {
         wrapperClasses="py-16 [&_.sk-header-mobilemenu]:md:block [&_.sk-header-mobilemenu]:desktop:hidden"
         title={appName()}
         mobileMenu={<MobileMenu />}
-        logo={<Logotypes height={50} width={100} />}
+        logo={<Logotypes height={50} width={110} />}
       >
         {isMinDesktop && <SiteMenu />}
       </Header>

@@ -355,6 +355,11 @@ export const mergeMeasurementDataSets = (
     return;
   }
 
+  const hasPoints = (data: StatisticsMeasurementData) => !!data.measurementData?.[0]?.measurementPoints?.length;
+  if (!hasPoints(current) && !hasPoints(previous)) {
+    return;
+  }
+
   const array = Array.from(new Array(getDataLength(aggregation, fromDate)));
 
   const measurementPoints: MergedMeasurementPoints[] = array.map((_, index) => {
