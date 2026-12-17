@@ -93,23 +93,21 @@ export class InvoicesController {
 
     const { organizationNumbers, customerNumbers } = this.getCustomerIdentifiers(req);
 
-    const allInvoices: CustomerInvoice[] = [];
-    let totalRecords = 0;
-
-    for (const status of pendingStatuses) {
-      const result = await this.invoicesService.fetchInvoices(req, {
-        customerNumbers,
-        organizationNumbers,
-        facilityIds: facilityId as string[],
-        periodFrom: this.invoiceDateFrom,
-        page: Number(page),
-        limit: Number(limit),
-        invoiceStatus: status,
-      });
-
-      allInvoices.push(...result.invoices);
-      totalRecords += result.meta?.totalRecords ?? 0;
-    }
+    const results = await Promise.all(
+      pendingStatuses.map(status =>
+        this.invoicesService.fetchInvoices(req, {
+          customerNumbers,
+          organizationNumbers,
+          facilityIds: facilityId as string[],
+          periodFrom: this.invoiceDateFrom,
+          page: Number(page),
+          limit: Number(limit),
+          invoiceStatus: status,
+        }),
+      ),
+    );
+    const allInvoices: CustomerInvoice[] = results.flatMap(result => result.invoices);
+    const totalRecords = results.reduce((sum, result) => sum + (result.meta?.totalRecords ?? 0), 0);
 
     rememberListedInvoices(req, allInvoices);
 
