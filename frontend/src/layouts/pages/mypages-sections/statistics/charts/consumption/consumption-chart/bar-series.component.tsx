@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarShapeProps, Rectangle, useActiveTooltipLabel, useIsTooltipActive } from 'recharts';
+import { Bar, BarShapeProps, matchByDataKey, Rectangle, useActiveTooltipLabel, useIsTooltipActive } from 'recharts';
 import { chartColors } from '@utils/chart-colors.const';
 import { makeMask } from '../../mask.component';
 
@@ -11,6 +11,7 @@ interface ChartBarShapeStyle {
   maskId?: string;
   // Stacked segments: space left above each segment. Thin segments also drop their stroke.
   stackGap?: number;
+  dimInactive?: boolean;
 }
 
 // Shared shape for every bar series. Dims the bar when another slot is active in the tooltip.
@@ -25,11 +26,15 @@ const ChartBarShape = ({
   radius,
   maskId,
   stackGap,
+  dimInactive = true,
 }: Partial<BarShapeProps> & ChartBarShapeStyle) => {
   const isTooltipActive = useIsTooltipActive();
   const activeLabel = useActiveTooltipLabel();
   const isDimmed =
-    isTooltipActive && activeLabel !== undefined && String(payload?.chartTimestamp) !== String(activeLabel);
+    dimInactive &&
+    isTooltipActive &&
+    activeLabel !== undefined &&
+    String(payload?.chartTimestamp) !== String(activeLabel);
 
   const strokeWidth = stackGap === undefined || width > 4 ? 1 : 0;
   const heightInset = stackGap === undefined ? 0 : stackGap + strokeWidth;
@@ -51,13 +56,22 @@ const ChartBarShape = ({
   );
 };
 
+const matchBySlot = matchByDataKey('chartTimestamp');
+
 interface SingleBarProps {
   isDarkMode: boolean;
+  dimInactive: boolean;
 }
 
-const SingleBar = ({ isDarkMode }: SingleBarProps) => {
+const SingleBar = ({ isDarkMode, dimInactive }: SingleBarProps) => {
   const colors = isDarkMode ? chartColors.singleBar.dark : chartColors.singleBar.light;
-  return <Bar dataKey="value" shape={<ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={2} />} />;
+  return (
+    <Bar
+      dataKey="value"
+      animationMatchBy={matchBySlot}
+      shape={<ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={2} dimInactive={dimInactive} />}
+    />
+  );
 };
 
 interface QuarterlyBarsProps {
@@ -109,11 +123,16 @@ interface BarSeriesProps {
   aggregatedOn?: string;
   isDarkMode: boolean;
   showPreviousYear: boolean;
+  dimInactive?: boolean;
 }
 
-export const BarSeries = ({ aggregatedOn, isDarkMode, showPreviousYear }: BarSeriesProps) => (
+export const BarSeries = ({ aggregatedOn, isDarkMode, showPreviousYear, dimInactive = true }: BarSeriesProps) => (
   <>
-    {aggregatedOn === 'QUARTER' ? <QuarterlyBars isDarkMode={isDarkMode} /> : <SingleBar isDarkMode={isDarkMode} />}
+    {aggregatedOn === 'QUARTER' ? (
+      <QuarterlyBars isDarkMode={isDarkMode} />
+    ) : (
+      <SingleBar isDarkMode={isDarkMode} dimInactive={dimInactive} />
+    )}
     {showPreviousYear && <PreviousValueBar isDarkMode={isDarkMode} />}
   </>
 );

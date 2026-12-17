@@ -52,6 +52,9 @@
     "show": "Visa utetemperatur",
     "unit": "°C"
   },
+  "highestValue": {
+    "show": "Visa endast högsta förbrukning"
+  },
   "export": "Exportera statistik",
   "onlyTrade": {
     "unknownNetOwner": "Okänd elnätsägare",

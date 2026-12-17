@@ -27,6 +27,7 @@ export const StatisticsFilter = (props: StatisticsFilterProps) => {
   const facilityType = useStatisticsFilter((state) => state.facilityType);
   const facilityIds = useStatisticsFilter((state) => state.facilityIds);
   const isHourQuarter = useStatisticsFilter((state) => state.isHourQuarter);
+  const showHighest = useStatisticsFilter((state) => state.showHighest);
   const setFacilityType = useStatisticsFilter((state) => state.setFacilityType);
   const setFacilityIds = useStatisticsFilter((state) => state.setFacilityIds);
   const { availableFacilityTypes, groups, optionsKey, hasOneFacility } = useFacilityOptions();
@@ -91,7 +92,7 @@ export const StatisticsFilter = (props: StatisticsFilterProps) => {
               {mode === 'day' && <StatisticsFilterDay size="sm" />}
             </div>
 
-            {!isHourQuarter && (
+            {!isHourQuarter && !showHighest && (
               <div className="flex flex-col gap-8 w-full lg:w-[115px] lg:pt-0 lg:flex-shrink-0">
                 <FormLabel className="text-label-small">{t('statistics:compareYear')}</FormLabel>
                 <CompareYearSelect size="sm" className="w-full" dataCy="compare-year-select" />

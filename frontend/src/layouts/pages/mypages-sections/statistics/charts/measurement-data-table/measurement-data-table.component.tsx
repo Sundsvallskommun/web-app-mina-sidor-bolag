@@ -11,6 +11,7 @@ import {
   addTemperatureToMeasurementPoints,
   canShowTemperature,
   findTemperature,
+  keepHighestValue,
   translateAggregateOn,
 } from '@services/measurement-data-service';
 import { useStatisticsFilter } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
@@ -29,6 +30,7 @@ export const MeasurementDataTable = (props: MeasurementDataTableProps) => {
   const { t } = useTranslation('statistics');
 
   const year = useStatisticsFilter((state) => state.compareYear);
+  const showHighest = useStatisticsFilter((state) => state.showHighest);
   const showComparisonColumn = !!year;
   const showTemperature = showTemperatureProp && canShowTemperature(data);
   const showPreviousTemperature = showTemperature && showComparisonColumn && !isNormalYear(year);
@@ -70,8 +72,8 @@ export const MeasurementDataTable = (props: MeasurementDataTableProps) => {
       return quarterPoints;
     }
 
-    return points;
-  }, [data]);
+    return showHighest ? keepHighestValue(points).filter((point) => point.value !== undefined) : points;
+  }, [data, showHighest]);
 
   const translateConsumptionAmount = (value?: number) => {
     return t('statistics:consumption.amount', {

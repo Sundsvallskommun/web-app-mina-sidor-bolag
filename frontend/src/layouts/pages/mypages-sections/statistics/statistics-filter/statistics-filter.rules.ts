@@ -17,6 +17,7 @@ export interface StatisticsFilterState {
   selectedDay: string;
   compareYear: string;
   isHourQuarter: boolean;
+  showHighest: boolean;
 }
 
 export interface FacilityGroup {
@@ -125,6 +126,9 @@ export const canCompareWithNormalYear = (
   getCategory(state.facilityType) === Category.DISTRICT_HEATING &&
   state.facilityIds.length <= 1;
 
+/** The quarters of an hour are stacked in one bar, so there is no single bar to keep */
+export const canShowHighest = (state: Pick<StatisticsFilterState, 'isHourQuarter'>): boolean => !state.isHourQuarter;
+
 export const isValidCompareYear = (state: StatisticsFilterState, fromDate: string): boolean => {
   if (!state.compareYear) return true;
   if (isNormalYear(state.compareYear)) return canCompareWithNormalYear(state);
@@ -167,6 +171,15 @@ export const normalizeFilterState = (
     next.isHourQuarter = false;
   }
 
+  if (next.showHighest && !canShowHighest(next)) {
+    next.showHighest = false;
+  }
+
+  // The highest value is shown on its own, without a year to compare with
+  if (next.showHighest) {
+    next.compareYear = '';
+  }
+
   // Compare year must be offered for the current selection
   if (!isValidCompareYear(next, resolvePeriod(next, today).fromDate)) {
     next.compareYear = '';
@@ -190,6 +203,7 @@ export const createInitialFilterState = (
     selectedDay: yesterday.format('DD'),
     compareYear: '',
     isHourQuarter: false,
+    showHighest: false,
   };
 
   const linkedFacility = linkedFacilityId
