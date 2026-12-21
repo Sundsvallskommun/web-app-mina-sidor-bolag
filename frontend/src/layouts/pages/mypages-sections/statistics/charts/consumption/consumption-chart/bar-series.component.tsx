@@ -155,7 +155,7 @@ const PreviousValueBar = ({ isDarkMode }: PreviousValueBarProps) => {
     <Bar
       dataKey="previousValue"
       shape={
-        <ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={[4, 4, 0, 0]} borderWidth={1.5} openBottom />
+        <ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={[2, 2, 0, 0]} borderWidth={1.5} openBottom />
       }
     />
   );
