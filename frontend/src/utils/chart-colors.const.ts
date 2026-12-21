@@ -13,8 +13,8 @@ export const chartColors = {
       stroke: '#A06A7C',
     },
     dark: {
-      fill: '#BF9CA7',
-      stroke: '#BF9CA7',
+      fill: '#A06A7C',
+      stroke: '#A06A7C',
     },
   },
   stackBar: {
@@ -33,12 +33,12 @@ export const chartColors = {
   },
   previousValue: {
     light: {
-      fill: '#B5C1E3',
-      stroke: '#B5C1E3',
+      fill: '#FFF0D9',
+      stroke: '#A06A7C',
     },
     dark: {
-      fill: '#FFD3A8',
-      stroke: '#FFD3A8',
+      fill: 'transparent',
+      stroke: '#FFF0D9',
     },
   },
 } as const;
