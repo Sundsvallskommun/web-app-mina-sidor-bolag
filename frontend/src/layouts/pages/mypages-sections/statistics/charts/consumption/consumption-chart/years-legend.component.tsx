@@ -69,7 +69,16 @@ export function YearsLegend({ data, showTemperature = false }: YearsLegendProps)
 
         <div className="flex items-center">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 19 19">
-            <rect width="17" height="17" rx="3.5" fill={previousBarColor.fill} stroke={previousBarColor.stroke} />
+            <rect
+              x="1"
+              y="1"
+              width="17"
+              height="17"
+              rx="2"
+              fill={previousBarColor.fill}
+              stroke={previousBarColor.stroke}
+              strokeWidth={1.5}
+            />
           </svg>
           <p className="pl-8 whitespace-nowrap text-small">{comparisonLabel}</p>
         </div>

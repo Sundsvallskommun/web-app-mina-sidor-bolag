@@ -72,6 +72,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
   const facilityIds = useStatisticsFilter((state) => state.facilityIds);
   const compareYear = useStatisticsFilter((state) => state.compareYear);
   const isHourQuarter = useStatisticsFilter((state) => state.isHourQuarter);
+  const showHighest = useStatisticsFilter((state) => state.showHighest);
   const showNormalYear = useStatisticsFilter(canCompareWithNormalYear);
   const setFacilityType = useStatisticsFilter((state) => state.setFacilityType);
   const setFacilityIds = useStatisticsFilter((state) => state.setFacilityIds);
@@ -162,7 +163,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
           </div>
         </StatisticsFilterAccordionItem>
 
-        {!isHourQuarter && (
+        {!isHourQuarter && !showHighest && (
           <StatisticsFilterAccordionItem label={t('statistics:compareYear')} subtitle={compareYearSubtitle}>
             <div className="pl-6">
               <FilterRadioGroup

@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarShapeProps, Rectangle, useActiveTooltipLabel, useIsTooltipActive } from 'recharts';
+import { Bar, BarShapeProps, matchByDataKey, Rectangle, useActiveTooltipLabel, useIsTooltipActive } from 'recharts';
 import { chartColors } from '@utils/chart-colors.const';
 import { makeMask } from '../../mask.component';
 
@@ -11,7 +11,26 @@ interface ChartBarShapeStyle {
   maskId?: string;
   // Stacked segments: space left above each segment. Thin segments also drop their stroke.
   stackGap?: number;
+  dimInactive?: boolean;
+  borderWidth?: number;
+  // Leaves out the border along the baseline, so the bar stands open on the x-axis
+  openBottom?: boolean;
 }
+
+// Left side, rounded top and right side of a bar, without the bottom edge
+const getOpenBottomOutline = (x: number, y: number, width: number, height: number, topRadius: number): string => {
+  const r = Math.max(0, Math.min(topRadius, width / 2, height));
+  const right = x + width;
+  const bottom = y + height;
+  return [
+    `M${x},${bottom}`,
+    `L${x},${y + r}`,
+    `A${r},${r} 0 0 1 ${x + r},${y}`,
+    `L${right - r},${y}`,
+    `A${r},${r} 0 0 1 ${right},${y + r}`,
+    `L${right},${bottom}`,
+  ].join(' ');
+};
 
 // Shared shape for every bar series. Dims the bar when another slot is active in the tooltip.
 const ChartBarShape = ({
@@ -25,14 +44,38 @@ const ChartBarShape = ({
   radius,
   maskId,
   stackGap,
+  dimInactive = true,
+  borderWidth = 1,
+  openBottom = false,
 }: Partial<BarShapeProps> & ChartBarShapeStyle) => {
   const isTooltipActive = useIsTooltipActive();
   const activeLabel = useActiveTooltipLabel();
   const isDimmed =
-    isTooltipActive && activeLabel !== undefined && String(payload?.chartTimestamp) !== String(activeLabel);
+    dimInactive &&
+    isTooltipActive &&
+    activeLabel !== undefined &&
+    String(payload?.chartTimestamp) !== String(activeLabel);
 
-  const strokeWidth = stackGap === undefined || width > 4 ? 1 : 0;
+  const strokeWidth = stackGap === undefined || width > 4 ? borderWidth : 0;
   const heightInset = stackGap === undefined ? 0 : stackGap + strokeWidth;
+  const opacity = isDimmed ? 0.4 : 1;
+
+  if (openBottom) {
+    const topRadius = Array.isArray(radius) ? radius[0] : radius;
+    return (
+      <g className="transition-opacity duration-150" style={{ opacity }}>
+        <Rectangle x={x} y={y} width={width} height={height} radius={radius} fill={fill} />
+        {height > 0 && strokeWidth > 0 && (
+          <path
+            d={getOpenBottomOutline(x, y, width, height, topRadius)}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+          />
+        )}
+      </g>
+    );
+  }
 
   return (
     <Rectangle
@@ -46,18 +89,29 @@ const ChartBarShape = ({
       strokeWidth={strokeWidth}
       mask={maskId ? `url(#${maskId})` : undefined}
       className="transition-opacity duration-150"
-      style={{ opacity: isDimmed ? 0.4 : 1 }}
+      style={{ opacity }}
     />
   );
 };
 
+const matchBySlot = matchByDataKey('chartTimestamp');
+
 interface SingleBarProps {
   isDarkMode: boolean;
+  dimInactive: boolean;
 }
 
-const SingleBar = ({ isDarkMode }: SingleBarProps) => {
+const SingleBar = ({ isDarkMode, dimInactive }: SingleBarProps) => {
   const colors = isDarkMode ? chartColors.singleBar.dark : chartColors.singleBar.light;
-  return <Bar dataKey="value" shape={<ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={2} />} />;
+  return (
+    <Bar
+      dataKey="value"
+      animationMatchBy={matchBySlot}
+      shape={
+        <ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={[2, 2, 0, 0]} dimInactive={dimInactive} />
+      }
+    />
+  );
 };
 
 interface QuarterlyBarsProps {
@@ -100,7 +154,9 @@ const PreviousValueBar = ({ isDarkMode }: PreviousValueBarProps) => {
   return (
     <Bar
       dataKey="previousValue"
-      shape={<ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={[4, 4, 0, 0]} />}
+      shape={
+        <ChartBarShape fill={colors.fill} stroke={colors.stroke} radius={[2, 2, 0, 0]} borderWidth={1.5} openBottom />
+      }
     />
   );
 };
@@ -109,11 +165,16 @@ interface BarSeriesProps {
   aggregatedOn?: string;
   isDarkMode: boolean;
   showPreviousYear: boolean;
+  dimInactive?: boolean;
 }
 
-export const BarSeries = ({ aggregatedOn, isDarkMode, showPreviousYear }: BarSeriesProps) => (
+export const BarSeries = ({ aggregatedOn, isDarkMode, showPreviousYear, dimInactive = true }: BarSeriesProps) => (
   <>
-    {aggregatedOn === 'QUARTER' ? <QuarterlyBars isDarkMode={isDarkMode} /> : <SingleBar isDarkMode={isDarkMode} />}
+    {aggregatedOn === 'QUARTER' ? (
+      <QuarterlyBars isDarkMode={isDarkMode} />
+    ) : (
+      <SingleBar isDarkMode={isDarkMode} dimInactive={dimInactive} />
+    )}
     {showPreviousYear && <PreviousValueBar isDarkMode={isDarkMode} />}
   </>
 );

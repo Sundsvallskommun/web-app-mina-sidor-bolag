@@ -11,6 +11,7 @@ import {
   useStatisticsFilter,
   useStatisticsPeriod,
 } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
+import { canShowHighest } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.rules';
 import { ChartStyleSelector } from '../chart-style-selector.component';
 import { TimeIntervalSelector } from '../time-interval-selector.component';
 import dayjs from 'dayjs';
@@ -79,6 +80,9 @@ interface ConsumptionViewProps {
 function ConsumptionView(props: Readonly<ConsumptionViewProps>) {
   const { data, viewMode, showTemperature, onShowTemperatureChange } = props;
   const { t } = useTranslation('statistics');
+  const showHighest = useStatisticsFilter((state) => state.showHighest);
+  const setShowHighest = useStatisticsFilter((state) => state.setShowHighest);
+  const highestAvailable = useStatisticsFilter(canShowHighest);
 
   return (
     <div className="flex flex-col gap-24">
@@ -87,15 +91,26 @@ function ConsumptionView(props: Readonly<ConsumptionViewProps>) {
       ) : (
         <MeasurementDataTable data={data} showTemperature={showTemperature} />
       )}
-      {canShowTemperature(data) && (
-        <Checkbox
-          checked={showTemperature}
-          onChange={(e) => onShowTemperatureChange(e.target.checked)}
-          data-cy="show-temperature-checkbox"
-        >
-          {t('statistics:temperature.show')}
-        </Checkbox>
-      )}
+      <div className="flex flex-col gap-12 md:flex-row md:gap-24">
+        {canShowTemperature(data) && (
+          <Checkbox
+            checked={showTemperature}
+            onChange={(e) => onShowTemperatureChange(e.target.checked)}
+            data-cy="show-temperature-checkbox"
+          >
+            {t('statistics:temperature.show')}
+          </Checkbox>
+        )}
+        {highestAvailable && (
+          <Checkbox
+            checked={showHighest}
+            onChange={(e) => setShowHighest(e.target.checked)}
+            data-cy="show-highest-checkbox"
+          >
+            {t('statistics:highestValue.show')}
+          </Checkbox>
+        )}
+      </div>
     </div>
   );
 }
@@ -133,7 +148,7 @@ export default function Consumption(props: ElectricityConsumptionProps) {
       </p>
       {isFetching || isPreviousFetching ? (
         <Spinner className="mx-auto my-80" />
-      ) : data?.measurementData?.[0]?.measurementPoints ? (
+      ) : data?.measurementData?.[0]?.measurementPoints?.length ? (
         <div className="flex flex-col gap-32">
           <ConsumptionInformation data={data} />
 

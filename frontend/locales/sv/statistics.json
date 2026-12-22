@@ -25,6 +25,7 @@
   "compareYearNone": "Inget",
   "selectAll": "Alla anläggningar",
   "selection": "{{count}} av {{total}} valda",
+  "facilitySelection": "{{count}} av {{total}} anläggningar valda",
   "use": "Använd",
   "chart": "Graf",
   "table": "Tabell",
@@ -50,6 +51,9 @@
     "titleWithYear": "Utetemperatur {{year}}",
     "show": "Visa utetemperatur",
     "unit": "°C"
+  },
+  "highestValue": {
+    "show": "Visa endast högsta förbrukning"
   },
   "export": "Exportera statistik",
   "onlyTrade": {

@@ -28,6 +28,7 @@ interface StatisticsFilterActions {
   setDate: (date: string, precision: StatisticsFilterMode) => void;
   setCompareYear: (compareYear: string) => void;
   setIsHourQuarter: (isHourQuarter: boolean) => void;
+  setShowHighest: (showHighest: boolean) => void;
   /** Keeps the store in sync if the user's facilities are refetched */
   setFacilities: (facilities: StatisticsFacility[]) => void;
   /** Applies several filter values at once, e.g. from a draft */
@@ -67,14 +68,17 @@ const createStatisticsFilterStore = (initialState: StatisticsFilterState, facili
       },
       setCompareYear: (compareYear) => update(() => ({ compareYear })),
       setIsHourQuarter: (isHourQuarter) => update(() => ({ isHourQuarter })),
+      setShowHighest: (showHighest) => update(() => ({ showHighest })),
       setFacilities: (nextFacilities) =>
         set((state) => ({ ...normalizeFilterState(state, nextFacilities), facilities: nextFacilities })),
       setFilter: (filter) => update(() => filter),
     };
   });
 
-/** The values the filter UI edits. isHourQuarter is left out since it is toggled outside the filter. */
-const pickEditableFilter = (state: StatisticsFilterStore): Omit<StatisticsFilterState, 'isHourQuarter'> => ({
+/** The values the filter UI edits. isHourQuarter and showHighest are left out since they are toggled outside the filter. */
+const pickEditableFilter = (
+  state: StatisticsFilterStore
+): Omit<StatisticsFilterState, 'isHourQuarter' | 'showHighest'> => ({
   facilityType: state.facilityType,
   facilityIds: state.facilityIds,
   mode: state.mode,
@@ -126,7 +130,7 @@ export const StatisticsFilterDraftProvider = ({ children }: { children: ReactNod
   const [draft] = useState(() => {
     const state = store.getState();
     return createStatisticsFilterStore(
-      { ...pickEditableFilter(state), isHourQuarter: state.isHourQuarter },
+      { ...pickEditableFilter(state), isHourQuarter: state.isHourQuarter, showHighest: state.showHighest },
       state.facilities
     );
   });

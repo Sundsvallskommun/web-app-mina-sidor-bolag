@@ -12,10 +12,12 @@ import {
   addTemperatureToMeasurementPoints,
   canShowTemperature,
   fillChartPeriod,
+  keepHighestValue,
 } from '@services/measurement-data-service';
 import { isNormalYear } from '@utils/normal-year';
 import { useTranslation } from 'react-i18next';
 import { AboveBarTooltip } from './above-bar-tooltip.component';
+import { BarHaptics } from './bar-haptics.component';
 import { BarSeries } from './bar-series.component';
 import {
   AXIS_FONT_SIZE,
@@ -38,6 +40,7 @@ const TEMPERATURE_AXIS_ID = 'temperature';
 export const ConsumptionChart = (props: ConsumptionChartProps) => {
   const isLargeDevice = useMediaQuery('(min-width: 600px)');
   const compareYear = useStatisticsFilter((state) => state.compareYear);
+  const showHighest = useStatisticsFilter((state) => state.showHighest);
   const { fromDate } = useStatisticsPeriod();
   const { isDarkMode } = useDarkMode();
   const { t } = useTranslation();
@@ -52,9 +55,10 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
   const previousTemperatureVisible = temperatureVisible && showPreviousYear && !isNormalYear(compareYear);
   const temperatureColor = isDarkMode ? chartColors.temperature.dark : chartColors.temperature.light;
   const filledData = fillChartPeriod(data, fromDate);
-  const chartData = temperatureVisible
+  const allPoints = temperatureVisible
     ? addTemperatureToMeasurementPoints(filledData)
     : filledData.measurementData?.[0]?.measurementPoints;
+  const chartData = showHighest && allPoints ? keepHighestValue(allPoints) : allPoints;
   const yAxisWidth = getYAxisWidth(getMaxBarValue(chartData));
 
   return (
@@ -125,7 +129,13 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
               />
             }
           />
-          <BarSeries aggregatedOn={data?.aggregatedOn} isDarkMode={isDarkMode} showPreviousYear={showPreviousYear} />
+          <BarHaptics />
+          <BarSeries
+            aggregatedOn={data?.aggregatedOn}
+            isDarkMode={isDarkMode}
+            showPreviousYear={showPreviousYear}
+            dimInactive={!showHighest}
+          />
           {temperatureVisible && (
             <>
               <YAxis
