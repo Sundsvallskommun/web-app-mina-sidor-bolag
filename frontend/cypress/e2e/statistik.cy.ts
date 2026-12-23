@@ -128,6 +128,42 @@ describe('Statistik', () => {
     modeSelect().should('have.value', 'day');
   });
 
+  it('requests Monday to Sunday per day when displaying statistics by week', () => {
+    statisticsDataIntercept();
+
+    // The week before this one, so that it is always within the limits
+    const today = dayjs();
+    const monday = today.subtract((today.day() + 6) % 7, 'day').subtract(1, 'week');
+    const fromDate = monday.format('YYYY-MM-DD');
+    const toDate = monday.add(6, 'day').format('YYYY-MM-DD');
+
+    cy.intercept(
+      'GET',
+      `**/api/measurementdata?category=ELECTRICITY&facilityIds=*&fromDate=${fromDate}*&toDate=${toDate}*&aggregateOn=DAY`,
+      getStatisticsData(fromDate, toDate, Category.ELECTRICITY, Aggregation.DAY)
+    ).as('getWeekStatisticsData');
+
+    modeSelect().select('week');
+    modeSelect().should('have.value', 'week');
+    cy.get('[data-cy="week-select"]').click();
+    cy.get('[data-cy="week-select-calendar"]').should('be.visible');
+    // The calendar opens on the current month. Last week is listed there, or in the month before.
+    cy.get('[data-cy="week-select-calendar"]').then(($calendar) => {
+      if (!$calendar.find(`[data-week="${fromDate}"]`).length) {
+        cy.get('[data-cy="week-calendar-previous"]').click();
+      }
+    });
+    cy.get(`[data-cy="week-calendar-week"][data-week="${fromDate}"]`).click();
+    cy.get('[data-cy="week-select-calendar"]').should('not.exist');
+
+    cy.wait('@getWeekStatisticsData');
+    // The week is shown instead of the picked date
+    cy.get('[data-cy="week-select-value"]')
+      .should('contain.text', 'Vecka')
+      .and('contain.text', monday.add(3, 'day').format('YYYY'));
+    cy.get('[data-cy="consumption-chart"]').should('exist');
+  });
+
   it('clamps day when switching from a 31-day month to a shorter month', () => {
     statisticsDataIntercept();
 

@@ -1,13 +1,13 @@
-import { MergedStatisticsMeasurementData, StatisticsMeasurementData } from '@interfaces/measurement-data';
 import { chartColors } from '@utils/chart-colors.const';
 import { isNormalYear } from '@utils/normal-year';
-import dayjs from 'dayjs';
-import { useStatisticsFilter } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
+import {
+  useStatisticsFilter,
+  useStatisticsPeriod,
+} from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
 import { useTranslation } from 'react-i18next';
 import { useDarkMode } from 'usehooks-ts';
 
 interface YearsLegendProps {
-  readonly data: StatisticsMeasurementData | MergedStatisticsMeasurementData | undefined;
   readonly showTemperature?: boolean;
 }
 
@@ -34,17 +34,16 @@ const TemperatureLegendItem = ({ label, color, dashed }: TemperatureLegendItemPr
   </div>
 );
 
-export function YearsLegend({ data, showTemperature = false }: YearsLegendProps) {
+export function YearsLegend({ showTemperature = false }: YearsLegendProps) {
   const { isDarkMode } = useDarkMode();
   const { t } = useTranslation('statistics');
 
   const year = useStatisticsFilter((state) => state.compareYear);
+  const { year: periodYear } = useStatisticsPeriod();
   if (!year) return null;
 
   const normalYear = isNormalYear(year);
-  const currentLabel = normalYear
-    ? t('statistics:consumption.totalConsumption')
-    : dayjs(data?.measurementData?.[0]?.measurementPoints?.[0]?.timestamp).format('YYYY');
+  const currentLabel = normalYear ? t('statistics:consumption.totalConsumption') : periodYear;
   const comparisonLabel = normalYear ? t('statistics:consumption.correctedConsumption') : year;
   const currentBarColor = isDarkMode ? chartColors.singleBar.dark : chartColors.singleBar.light;
   const previousBarColor = isDarkMode ? chartColors.previousValue.dark : chartColors.previousValue.light;

@@ -133,7 +133,7 @@ export default function Consumption(props: ElectricityConsumptionProps) {
   const showYearsLegend = !!compareYear && viewMode === EnumViewMode.graph && !isHourQuarter;
   const yearsLegend = showYearsLegend && (
     <div className="content-center">
-      <YearsLegend data={data} showTemperature={showTemperature && canShowTemperature(data)} />
+      <YearsLegend showTemperature={showTemperature && canShowTemperature(data)} />
     </div>
   );
 

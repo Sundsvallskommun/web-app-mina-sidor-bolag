@@ -51,13 +51,27 @@ export interface RequestedPeriod {
   toDate: string;
 }
 
+/** A Monday to Sunday period. Its days are shown with their full date, since a week can span two months. */
+export const isWeekPeriod = (fromDate?: string, toDate?: string): boolean =>
+  !!fromDate && !!toDate && dayjs(toDate).startOf('day').diff(dayjs(fromDate).startOf('day'), 'day') === 6;
+
+export const formatDateRange = (fromDate: string, toDate: string): string => {
+  const from = dayjs(fromDate);
+  const to = dayjs(toDate);
+  let fromFormat = 'D MMMM YYYY';
+  if (from.isSame(to, 'month')) fromFormat = 'D';
+  else if (from.isSame(to, 'year')) fromFormat = 'D MMMM';
+  return `${from.format(fromFormat)}–${to.format('D MMMM YYYY')}`.toLowerCase();
+};
+
 export const handleStatisticsMeasurementDataResponse: (
   data: Data,
   requestedPeriod?: RequestedPeriod
 ) => StatisticsMeasurementData = (data, requestedPeriod) => {
+  const weekPeriod = isWeekPeriod(requestedPeriod?.fromDate, requestedPeriod?.toDate);
   const addTimestampToMeasurementPoint: (m: MeasurementPoints) => MeasurementPoints = (m) =>
     Object.assign(m, {
-      chartTimestamp: formatMeasurementDates(m.timestamp ?? '', data.aggregateOn ?? ''),
+      chartTimestamp: formatMeasurementDates(m.timestamp ?? '', data.aggregateOn ?? '', weekPeriod),
     }) as MeasurementPoints;
 
   const addTimestamps: (series: MeasurementSerie) => void = (series: MeasurementSerie) => {
@@ -139,7 +153,11 @@ export const handleStatisticsMeasurementDataResponse: (
 
   return {
     category: data?.category,
-    formattedDate: getFormattedDate(data?.aggregateOn, requestedPeriod?.fromDate ?? data.fromDate),
+    formattedDate: getFormattedDate(
+      data?.aggregateOn,
+      requestedPeriod?.fromDate ?? data.fromDate,
+      weekPeriod ? requestedPeriod?.toDate : undefined
+    ),
     aggregatedOn: data?.aggregateOn,
     measurementData: measurementData,
     correctedUsageData: correctedUsageData,
@@ -172,13 +190,15 @@ export const calculateYearDifference = (current: number | undefined, previous: n
   return current && previous ? Math.round(((previous - current) / previous) * 100) : false;
 };
 
-export const formatMeasurementDates = (date: string, aggregation: string) => {
+export const formatMeasurementDates = (date: string, aggregation: string, weekPeriod = false) => {
   switch (aggregation) {
     case 'QUARTER':
     case 'HOUR':
       return dayjs(date).format('HH').toLowerCase();
     case 'DAY':
-      return dayjs(date).format('D').toLowerCase();
+      return dayjs(date)
+        .format(weekPeriod ? 'D MMMM' : 'D')
+        .toLowerCase();
     case 'MONTH':
       return dayjs(date).format('MMM').toLowerCase();
     case '':
@@ -276,14 +296,14 @@ export const calculateAverageConsumption = (measurementData: MeasurementSerie[])
   }
 };
 
-export const getFormattedDate = (aggregation?: Aggregation, fromDate?: string) => {
+export const getFormattedDate = (aggregation?: Aggregation, fromDate?: string, toDate?: string) => {
   if (!fromDate) return 'Datum saknas';
   switch (aggregation) {
     case Aggregation.QUARTER:
     case Aggregation.HOUR:
       return dayjs(fromDate).format('D MMMM YYYY').toLowerCase();
     case Aggregation.DAY:
-      return dayjs(fromDate).format('MMMM YYYY').toLowerCase();
+      return toDate ? formatDateRange(fromDate, toDate) : dayjs(fromDate).format('MMMM YYYY').toLowerCase();
     case Aggregation.MONTH:
       return dayjs(fromDate).format('YYYY');
     default:
@@ -306,12 +326,12 @@ export const translateAggregateOn = (aggregateOn?: Aggregation, t?: TFunction) =
   }
 };
 
-const getDataLength = (aggregation: string, fromDate: string) => {
+const getDataLength = (aggregation: string, fromDate: string, weekPeriod = false) => {
   switch (aggregation) {
     case Aggregation.HOUR:
       return 24;
     case Aggregation.DAY:
-      return dayjs(fromDate).daysInMonth();
+      return weekPeriod ? 7 : dayjs(fromDate).daysInMonth();
     case Aggregation.MONTH:
       return 12;
     default:
@@ -319,25 +339,25 @@ const getDataLength = (aggregation: string, fromDate: string) => {
   }
 };
 
-const getCurrentDate = (index: number, fromDate: string, aggregation: string) => {
+const getCurrentDate = (index: number, fromDate: string, aggregation: string, weekPeriod = false) => {
   const oldDate = dayjs(fromDate);
   switch (aggregation) {
     case Aggregation.HOUR:
       return `${oldDate.format('YYYY-MM-DD')}T${index < 10 ? '0' + index : index}:00:00`;
     case Aggregation.DAY:
-      return `${oldDate.startOf('month').add(index, 'day').format('YYYY-MM-DD')}T00:00:00`;
+      return `${(weekPeriod ? oldDate : oldDate.startOf('month')).add(index, 'day').format('YYYY-MM-DD')}T00:00:00`;
     case Aggregation.MONTH:
       return `${oldDate.startOf('year').add(index, 'month').format('YYYY-MM-DD')}T00:00:00`;
     default:
       return '';
   }
 };
-const getDateFindFormat = (aggregation: string) => {
+const getDateFindFormat = (aggregation: string, weekPeriod = false) => {
   switch (aggregation) {
     case Aggregation.HOUR:
       return 'HH';
     case Aggregation.DAY:
-      return 'DD';
+      return weekPeriod ? 'MM-DD' : 'DD';
     case Aggregation.MONTH:
       return 'MM';
     default:
@@ -348,7 +368,8 @@ const getDateFindFormat = (aggregation: string) => {
 export const mergeMeasurementDataSets = (
   current: StatisticsMeasurementData,
   previous: StatisticsMeasurementData,
-  fromDate: string
+  fromDate: string,
+  toDate?: string
 ): MergedStatisticsMeasurementData | undefined => {
   const aggregation = current.aggregatedOn;
   if (!fromDate || !aggregation) {
@@ -360,11 +381,12 @@ export const mergeMeasurementDataSets = (
     return;
   }
 
-  const array = Array.from(new Array(getDataLength(aggregation, fromDate)));
+  const weekPeriod = isWeekPeriod(fromDate, toDate);
+  const array = Array.from(new Array(getDataLength(aggregation, fromDate, weekPeriod)));
 
   const measurementPoints: MergedMeasurementPoints[] = array.map((_, index) => {
-    const currentDate = getCurrentDate(index, fromDate, aggregation);
-    const format = getDateFindFormat(aggregation);
+    const currentDate = getCurrentDate(index, fromDate, aggregation, weekPeriod);
+    const format = getDateFindFormat(aggregation, weekPeriod);
 
     const currentMeasurement = current.measurementData?.[0]?.measurementPoints?.find(
       (point) => dayjs(point.timestamp).format(format) === dayjs(currentDate).format(format)
@@ -376,7 +398,7 @@ export const mergeMeasurementDataSets = (
     return {
       ...rest,
       timestamp: currentDate,
-      chartTimestamp: formatMeasurementDates(currentDate, aggregation),
+      chartTimestamp: formatMeasurementDates(currentDate, aggregation, weekPeriod),
       value: value ?? 0,
       previousValue: previousMeasurement?.value ?? 0,
     };
@@ -398,7 +420,8 @@ export const mergeMeasurementDataSets = (
 
 export const fillChartPeriod = <T extends StatisticsMeasurementData | MergedStatisticsMeasurementData>(
   data: T,
-  fromDate: string
+  fromDate: string,
+  toDate?: string
 ): T => {
   const aggregation = data.aggregatedOn;
   const series = data.measurementData?.[0];
@@ -407,20 +430,23 @@ export const fillChartPeriod = <T extends StatisticsMeasurementData | MergedStat
   }
 
   const slotAggregation = aggregation === Aggregation.QUARTER ? Aggregation.HOUR : aggregation;
-  const length = getDataLength(slotAggregation, fromDate);
+  const weekPeriod = isWeekPeriod(fromDate, toDate);
+  const length = getDataLength(slotAggregation, fromDate, weekPeriod);
   if (!length) {
     return data;
   }
 
-  const format = getDateFindFormat(slotAggregation);
+  const format = getDateFindFormat(slotAggregation, weekPeriod);
   const points: Array<MeasurementPoints | MergedMeasurementPoints> = series.measurementPoints ?? [];
   const existingSlots = new Set(points.map((point) => dayjs(point.timestamp).format(format)));
 
-  const missingPoints = Array.from({ length }, (_, index) => getCurrentDate(index, fromDate, slotAggregation))
+  const missingPoints = Array.from({ length }, (_, index) =>
+    getCurrentDate(index, fromDate, slotAggregation, weekPeriod)
+  )
     .filter((timestamp) => !existingSlots.has(dayjs(timestamp).format(format)))
     .map((timestamp) => ({
       timestamp,
-      chartTimestamp: formatMeasurementDates(timestamp, aggregation),
+      chartTimestamp: formatMeasurementDates(timestamp, aggregation, weekPeriod),
       value: 0,
       ...(aggregation === Aggregation.QUARTER ? { values: new Array(4).fill(0) } : {}),
     }));

@@ -2,6 +2,7 @@
 
 import { FormLabel, ProgressBar, Select } from '@sk-web-gui/react';
 import { StatisticsFilterMonth } from './components/statistics-filter-month.component';
+import { StatisticsFilterWeek } from './components/statistics-filter-week.component';
 import { StatisticsFilterYear } from './components/statistics-filter-year.component';
 import { StatisticsFilterDay } from './components/statistics-filter-day.component';
 import { useTranslation } from 'react-i18next';
@@ -86,9 +87,10 @@ export const StatisticsFilter = (props: StatisticsFilterProps) => {
                 <ModeSelect size="sm" dataCy="date-toggle" />
               </div>
             </div>
-            <div className="lg:flex-[0_0_auto] w-full lg:w-auto">
+            <div className="lg:flex-[0_0_auto] w-full lg:w-[168px]">
               {mode === 'year' && <StatisticsFilterYear size="sm" />}
               {mode === 'month' && <StatisticsFilterMonth size="sm" />}
+              {mode === 'week' && <StatisticsFilterWeek size="sm" />}
               {mode === 'day' && <StatisticsFilterDay size="sm" />}
             </div>
 

@@ -57,6 +57,18 @@ export const getBarCategoryGap = (aggregatedOn: string | undefined, isLargeDevic
   return aggregatedOn === Aggregation.QUARTER ? '15%' : '18%';
 };
 
+const shortenDate = (value: string) => {
+  const [day, month = ''] = value.split(' ');
+  return `${day} ${month.slice(0, 3)}`;
+};
+
+export const weekTickFormatter =
+  ({ fullMonth, everyOther }: { fullMonth: boolean; everyOther: boolean }) =>
+  (value: string, index: number) => {
+    if (everyOther && index % 2 !== 0) return '';
+    return fullMonth ? value : shortenDate(value);
+  };
+
 export const mobileTickFormatter = (aggregatedOn?: string) => (value: string, index: number) => {
   switch (aggregatedOn) {
     case Aggregation.DAY: {

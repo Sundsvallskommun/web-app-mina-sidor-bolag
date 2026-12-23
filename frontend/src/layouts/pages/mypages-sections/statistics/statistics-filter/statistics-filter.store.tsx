@@ -63,7 +63,7 @@ const createStatisticsFilterStore = (initialState: StatisticsFilterState, facili
         update(() => ({
           selectedYear: year,
           ...(precision !== 'year' && month ? { selectedMonth: month } : {}),
-          ...(precision === 'day' && day ? { selectedDay: day } : {}),
+          ...((precision === 'day' || precision === 'week') && day ? { selectedDay: day } : {}),
         }));
       },
       setCompareYear: (compareYear) => update(() => ({ compareYear })),
@@ -181,8 +181,8 @@ export const useStatisticsCategory = () => {
 };
 
 export const useComparableYears = () => {
-  const { fromDate } = useStatisticsPeriod();
-  return useMemo(() => getComparableYears(fromDate), [fromDate]);
+  const { year } = useStatisticsPeriod();
+  return useMemo(() => getComparableYears(year), [year]);
 };
 
 export const useFacilityOptions = () => {

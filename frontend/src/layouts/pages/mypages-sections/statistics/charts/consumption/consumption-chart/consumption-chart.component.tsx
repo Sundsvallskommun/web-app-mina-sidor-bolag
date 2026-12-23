@@ -5,13 +5,14 @@ import {
   useStatisticsFilter,
   useStatisticsPeriod,
 } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
-import { MergedStatisticsMeasurementData, StatisticsMeasurementData } from '@interfaces/measurement-data';
+import { Aggregation, MergedStatisticsMeasurementData, StatisticsMeasurementData } from '@interfaces/measurement-data';
 import { useDarkMode, useMediaQuery } from 'usehooks-ts';
 import { chartColors } from '@utils/chart-colors.const';
 import {
   addTemperatureToMeasurementPoints,
   canShowTemperature,
   fillChartPeriod,
+  isWeekPeriod,
   keepHighestValue,
 } from '@services/measurement-data-service';
 import { isNormalYear } from '@utils/normal-year';
@@ -28,6 +29,7 @@ import {
   getMaxBarValue,
   getYAxisWidth,
   mobileTickFormatter,
+  weekTickFormatter,
 } from './consumption-chart.utils';
 
 export interface ConsumptionChartProps {
@@ -39,9 +41,10 @@ const TEMPERATURE_AXIS_ID = 'temperature';
 
 export const ConsumptionChart = (props: ConsumptionChartProps) => {
   const isLargeDevice = useMediaQuery('(min-width: 600px)');
+  const fitsFullDates = useMediaQuery('(min-width: 900px)');
   const compareYear = useStatisticsFilter((state) => state.compareYear);
   const showHighest = useStatisticsFilter((state) => state.showHighest);
-  const { fromDate } = useStatisticsPeriod();
+  const { fromDate, toDate, year: periodYear } = useStatisticsPeriod();
   const { isDarkMode } = useDarkMode();
   const { t } = useTranslation();
   const { data, showTemperature = false } = props;
@@ -54,7 +57,12 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
   const temperatureVisible = showTemperature && canShowTemperature(data);
   const previousTemperatureVisible = temperatureVisible && showPreviousYear && !isNormalYear(compareYear);
   const temperatureColor = isDarkMode ? chartColors.temperature.dark : chartColors.temperature.light;
-  const filledData = fillChartPeriod(data, fromDate);
+  const filledData = fillChartPeriod(data, fromDate, toDate);
+  const defaultTickFormatter = isLargeDevice ? undefined : mobileTickFormatter(data.aggregatedOn);
+  const tickFormatter =
+    isWeekPeriod(fromDate, toDate) && data.aggregatedOn === Aggregation.DAY
+      ? weekTickFormatter({ fullMonth: fitsFullDates, everyOther: !isLargeDevice })
+      : defaultTickFormatter;
   const allPoints = temperatureVisible
     ? addTemperatureToMeasurementPoints(filledData)
     : filledData.measurementData?.[0]?.measurementPoints;
@@ -94,7 +102,7 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
             axisLine={{ stroke: isDarkMode ? chartColors.xAxis.dark : chartColors.xAxis.light, strokeWidth: 0.5 }}
             tickLine={false}
             dataKey="chartTimestamp"
-            tickFormatter={isLargeDevice ? undefined : mobileTickFormatter(data.aggregatedOn)}
+            tickFormatter={tickFormatter}
             tick={{ fill: isDarkMode ? chartColors.xAxis.dark : chartColors.xAxis.light, fontSize: AXIS_FONT_SIZE }}
           />
           <YAxis
@@ -118,6 +126,7 @@ export const ConsumptionChart = (props: ConsumptionChartProps) => {
             content={
               <AboveBarTooltip
                 fromDate={fromDate}
+                currentYear={periodYear}
                 year={compareYear}
                 isConsumption={true}
                 aggregatedOn={data?.aggregatedOn}
