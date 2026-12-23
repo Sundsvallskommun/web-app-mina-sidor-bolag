@@ -59,7 +59,7 @@ export default function Charts({
   const facilityType = useStatisticsFilter((state) => state.facilityType);
   const year = useStatisticsFilter((state) => state.compareYear);
   const isHourQuarter = useStatisticsFilter((state) => state.isHourQuarter);
-  const { fromDate, toDate } = useStatisticsPeriod();
+  const { fromDate, toDate, year: periodYear } = useStatisticsPeriod();
   const categoryParam = useStatisticsCategory();
   const selectedAddresses = useSelectedAddresses();
   const normalYearComparison = isNormalYear(year);
@@ -86,29 +86,21 @@ export default function Charts({
   const toDateParam = useMemo(() => {
     return formatRequestBoundary(dayjs(toDate), 'end', useUtcBoundaries);
   }, [toDate, useUtcBoundaries]);
+  // Both ends are shifted by the same number of years, counted from the year the period belongs to. A week over
+  // New Year has days in two years, and shifting each end on its own year would put the end before the start.
+  const yearsToCompareYear = Number.parseInt(periodYear) - Number.parseInt(year);
   const fromDatePreviousParam = useMemo(() => {
-    return formatRequestBoundary(
-      dayjs(fromDate).subtract(Number.parseInt(dayjs(fromDate).format('YYYY')) - Number.parseInt(year), 'year'),
-      'start',
-      useUtcBoundaries
-    );
-  }, [fromDate, year, useUtcBoundaries]);
+    return formatRequestBoundary(dayjs(fromDate).subtract(yearsToCompareYear, 'year'), 'start', useUtcBoundaries);
+  }, [fromDate, yearsToCompareYear, useUtcBoundaries]);
   const toDatePreviousParam = useMemo(() => {
-    return formatRequestBoundary(
-      dayjs(toDate).subtract(Number.parseInt(dayjs(toDate).format('YYYY')) - Number.parseInt(year), 'year'),
-      'end',
-      useUtcBoundaries
-    );
-  }, [toDate, year, useUtcBoundaries]);
+    return formatRequestBoundary(dayjs(toDate).subtract(yearsToCompareYear, 'year'), 'end', useUtcBoundaries);
+  }, [toDate, yearsToCompareYear, useUtcBoundaries]);
 
   // The selected period shifted to the comparison year, as local dates
   const previousPeriod = useMemo(() => {
-    const shiftToCompareYear = (date: string) =>
-      dayjs(date)
-        .subtract(Number.parseInt(dayjs(date).format('YYYY')) - Number.parseInt(year), 'year')
-        .format('YYYY-MM-DD');
+    const shiftToCompareYear = (date: string) => dayjs(date).subtract(yearsToCompareYear, 'year').format('YYYY-MM-DD');
     return { fromDate: shiftToCompareYear(fromDate), toDate: shiftToCompareYear(toDate) };
-  }, [fromDate, toDate, year]);
+  }, [fromDate, toDate, yearsToCompareYear]);
 
   const buildParamsString = (
     categoryParam: string,
@@ -179,10 +171,10 @@ export default function Charts({
       return mergeCorrectedUsageDataSets(measurementData, fromDate);
     }
     if (measurementData && previousMeasurementData) {
-      return mergeMeasurementDataSets(measurementData, previousMeasurementData, fromDate);
+      return mergeMeasurementDataSets(measurementData, previousMeasurementData, fromDate, toDate);
     }
     return undefined;
-  }, [measurementData, previousMeasurementData, normalYearComparison, fromDate]);
+  }, [measurementData, previousMeasurementData, normalYearComparison, fromDate, toDate]);
 
   const formattedDate = (mergedMeasurementData ?? measurementData)?.formattedDate;
   const comparisonYear = year && !normalYearComparison && !isFetchingMeasurementData ? ` och ${year}` : '';

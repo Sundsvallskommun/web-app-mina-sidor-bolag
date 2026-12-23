@@ -16,6 +16,16 @@
   "exportBy": "Exportera statistik per",
   "year": "År",
   "month": "Månad",
+  "week": "Vecka",
+  "weekValue": "Vecka {{week}} {{year}}",
+  "weekPicker": {
+    "title": "Välj vecka",
+    "previousMonth": "Föregående månad",
+    "nextMonth": "Nästa månad",
+    "weekNumber": "v.",
+    "weekLabel": "Vecka {{week}}, {{range}}",
+    "thisWeek": "Denna vecka"
+  },
   "day": "Dag",
   "hour": "Timme",
   "quarter": "Kvart",

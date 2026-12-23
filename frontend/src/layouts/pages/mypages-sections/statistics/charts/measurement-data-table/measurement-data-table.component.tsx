@@ -14,7 +14,10 @@ import {
   keepHighestValue,
   translateAggregateOn,
 } from '@services/measurement-data-service';
-import { useStatisticsFilter } from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
+import {
+  useStatisticsFilter,
+  useStatisticsPeriod,
+} from '@layouts/pages/mypages-sections/statistics/statistics-filter/statistics-filter.store';
 import dayjs from 'dayjs';
 import { toFixedNumber } from '@utils/to-fixed-number';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +34,7 @@ export const MeasurementDataTable = (props: MeasurementDataTableProps) => {
 
   const year = useStatisticsFilter((state) => state.compareYear);
   const showHighest = useStatisticsFilter((state) => state.showHighest);
+  const { year: currentYear } = useStatisticsPeriod();
   const showComparisonColumn = !!year;
   const showTemperature = showTemperatureProp && canShowTemperature(data);
   const showPreviousTemperature = showTemperature && showComparisonColumn && !isNormalYear(year);
@@ -90,7 +94,6 @@ export const MeasurementDataTable = (props: MeasurementDataTableProps) => {
     });
   };
 
-  const currentYear = dayjs(measurementPoints?.[0]?.timestamp ?? '').format('YYYY');
   const temperatureTitle = (temperatureYear: string) =>
     t('statistics:temperature.titleWithYear', { year: temperatureYear });
 

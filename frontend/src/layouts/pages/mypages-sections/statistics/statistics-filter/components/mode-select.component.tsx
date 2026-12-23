@@ -10,16 +10,20 @@ export interface ModeSelectProps {
   size?: 'sm' | 'md';
 }
 
-export const ModeSelect = ({ dataCy, size = 'md' }: Readonly<ModeSelectProps>) => {
+export const useModeOptions = (): { value: StatisticsFilterMode; label: string }[] => {
   const { t } = useTranslation(['statistics']);
-  const mode = useStatisticsFilter((state) => state.mode);
-  const setMode = useStatisticsFilter((state) => state.setMode);
-
-  const modeOptions: { value: StatisticsFilterMode; label: string }[] = [
+  return [
     { value: 'year', label: t('statistics:year') },
     { value: 'month', label: t('statistics:month') },
+    { value: 'week', label: t('statistics:week') },
     { value: 'day', label: t('statistics:day') },
   ];
+};
+
+export const ModeSelect = ({ dataCy, size = 'md' }: Readonly<ModeSelectProps>) => {
+  const mode = useStatisticsFilter((state) => state.mode);
+  const setMode = useStatisticsFilter((state) => state.setMode);
+  const modeOptions = useModeOptions();
 
   return (
     <Select

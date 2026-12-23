@@ -5,7 +5,7 @@ import { isNormalYear } from '@utils/normal-year';
 import dayjs, { Dayjs } from 'dayjs';
 import { generateComparableYears } from './generateDateLists';
 
-export type StatisticsFilterMode = 'day' | 'month' | 'year';
+export type StatisticsFilterMode = 'day' | 'week' | 'month' | 'year';
 export type StatisticsFacility = User['facilities'][number];
 
 export interface StatisticsFilterState {
@@ -29,6 +29,7 @@ export interface StatisticsPeriod {
   date: string;
   fromDate: string;
   toDate: string;
+  year: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -92,25 +93,45 @@ type PeriodParts = Pick<StatisticsFilterState, 'mode' | 'selectedYear' | 'select
 /** The date the parts point at, with the day clamped to the month length (e.g. April 31 -> April 30) */
 const composeDate = ({ mode, selectedYear, selectedMonth, selectedDay }: PeriodParts): Dayjs => {
   const lastDayOfMonth = dayjs(`${selectedYear}-${selectedMonth}-01`).daysInMonth();
-  const day = mode === 'day' ? String(Math.min(Number(selectedDay), lastDayOfMonth)).padStart(2, '0') : '01';
+  const usesDay = mode === 'day' || mode === 'week';
+  const day = usesDay ? String(Math.min(Number(selectedDay), lastDayOfMonth)).padStart(2, '0') : '01';
   return dayjs(`${selectedYear}-${selectedMonth}-${day}`);
 };
+
+export const startOfWeek = (date: Dayjs): Dayjs => date.subtract((date.day() + 6) % 7, 'day').startOf('day');
+
+export const getWeekNumber = (date: Dayjs): number => {
+  const thursday = startOfWeek(date).add(3, 'day');
+  return Math.floor(thursday.diff(thursday.startOf('year'), 'day') / 7) + 1;
+};
+
+export const getWeekYear = (date: Dayjs): number => startOfWeek(date).add(3, 'day').year();
 
 export const resolvePeriod = (parts: PeriodParts, today: Dayjs = dayjs()): StatisticsPeriod => {
   let date = composeDate(parts);
   if (date.isAfter(today, 'day')) {
     date = today;
   }
+  if (parts.mode === 'week') {
+    const monday = startOfWeek(date);
+    return {
+      date: date.format('YYYY-MM-DD'),
+      fromDate: monday.format('YYYY-MM-DD'),
+      toDate: monday.add(6, 'day').format('YYYY-MM-DD'),
+      year: String(getWeekYear(monday)),
+    };
+  }
   return {
     date: date.format('YYYY-MM-DD'),
     fromDate: date.startOf(parts.mode).format('YYYY-MM-DD'),
     toDate: date.endOf(parts.mode).format('YYYY-MM-DD'),
+    year: date.format('YYYY'),
   };
 };
 
-/** Years that can be compared against the selected period, newest first, as four digit strings */
-export const getComparableYears = (fromDate: string): string[] =>
-  generateComparableYears(fromDate).map((year) => dayjs(year).format('YYYY'));
+/** Years that can be compared against the year of the selected period, newest first, as four digit strings */
+export const getComparableYears = (periodYear: string): string[] =>
+  generateComparableYears(`${periodYear}-01-01`).map((year) => dayjs(year).format('YYYY'));
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Invariants
@@ -129,10 +150,10 @@ export const canCompareWithNormalYear = (
 /** The quarters of an hour are stacked in one bar, so there is no single bar to keep */
 export const canShowHighest = (state: Pick<StatisticsFilterState, 'isHourQuarter'>): boolean => !state.isHourQuarter;
 
-export const isValidCompareYear = (state: StatisticsFilterState, fromDate: string): boolean => {
+export const isValidCompareYear = (state: StatisticsFilterState, periodYear: string): boolean => {
   if (!state.compareYear) return true;
   if (isNormalYear(state.compareYear)) return canCompareWithNormalYear(state);
-  return getComparableYears(fromDate).includes(state.compareYear);
+  return getComparableYears(periodYear).includes(state.compareYear);
 };
 
 /**
@@ -181,7 +202,7 @@ export const normalizeFilterState = (
   }
 
   // Compare year must be offered for the current selection
-  if (!isValidCompareYear(next, resolvePeriod(next, today).fromDate)) {
+  if (!isValidCompareYear(next, resolvePeriod(next, today).year)) {
     next.compareYear = '';
   }
 

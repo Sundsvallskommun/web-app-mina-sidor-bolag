@@ -5,15 +5,18 @@ import dayjs from 'dayjs';
 import { ListFilter } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useModeOptions } from './components/mode-select.component';
 import { StatisticsFilterAccordionItem } from './components/statistics-filter-accordion-item.component';
 import { StatisticsFilterDay } from './components/statistics-filter-day.component';
 import { StatisticsFilterMonth } from './components/statistics-filter-month.component';
+import { StatisticsFilterWeek } from './components/statistics-filter-week.component';
 import { StatisticsFilterYear } from './components/statistics-filter-year.component';
 import { FacilityCheckboxGroup } from './components/mobile/facility-checkbox-group.component';
 import { FilterRadioGroup, FilterRadioOption } from './components/mobile/filter-radio-group.component';
 import { isNormalYear, NORMAL_YEAR } from '@utils/normal-year';
+import { formatDateRange } from '@services/measurement-data-service';
 import { FacilityType } from '@utils/facility';
-import { canCompareWithNormalYear, StatisticsFilterMode } from './statistics-filter.rules';
+import { canCompareWithNormalYear } from './statistics-filter.rules';
 import {
   StatisticsFilterDraftProvider,
   useApplyStatisticsFilterDraft,
@@ -80,7 +83,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
   const setCompareYear = useStatisticsFilter((state) => state.setCompareYear);
   const { availableFacilityTypes, groups, totalFacilities, hasOneFacility } = useFacilityOptions();
   const comparableYears = useComparableYears();
-  const { fromDate } = useStatisticsPeriod();
+  const { fromDate, toDate } = useStatisticsPeriod();
   const applyDraft = useApplyStatisticsFilterDraft();
 
   const facilityTypeOptions: FilterRadioOption<FacilityType>[] = availableFacilityTypes.map((type) => ({
@@ -88,11 +91,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
     label: type,
   }));
 
-  const modeOptions: FilterRadioOption<StatisticsFilterMode>[] = [
-    { value: 'year', label: t('statistics:year') },
-    { value: 'month', label: t('statistics:month') },
-    { value: 'day', label: t('statistics:day') },
-  ];
+  const modeOptions = useModeOptions();
 
   const compareYearOptions: FilterRadioOption<string>[] = [
     { value: '', label: t('statistics:compareYearNone') },
@@ -104,6 +103,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
     const d = dayjs(fromDate);
     if (mode === 'year') return d.format('YYYY');
     if (mode === 'month') return d.format('MMMM YYYY');
+    if (mode === 'week') return formatDateRange(fromDate, toDate);
     return d.format('D MMMM YYYY');
   })();
 
@@ -159,6 +159,7 @@ const StatisticsFilterMobileContent = ({ closeHandler }: { closeHandler: () => v
             />
             {mode === 'year' && <StatisticsFilterYear />}
             {mode === 'month' && <StatisticsFilterMonth />}
+            {mode === 'week' && <StatisticsFilterWeek inline />}
             {mode === 'day' && <StatisticsFilterDay />}
           </div>
         </StatisticsFilterAccordionItem>

@@ -27,6 +27,8 @@ interface CustomTooltipProps {
   payload?: PayloadItem[];
   label?: keyof typeof Months;
   fromDate: string;
+  /** The year the shown period belongs to. Defaults to the year of fromDate. */
+  currentYear?: string;
   year?: string;
   isConsumption: boolean;
   aggregatedOn?: Aggregation;
@@ -47,7 +49,8 @@ const formatNumber = (value: number) =>
 const formatDateLabel = (
   aggregatedOn: Aggregation | undefined,
   fromDate: string,
-  label: keyof typeof Months | undefined
+  label: keyof typeof Months | undefined,
+  timestamp?: string
 ) => {
   switch (aggregatedOn) {
     case Aggregation.QUARTER:
@@ -58,9 +61,12 @@ const formatDateLabel = (
         </strong>
       );
     case Aggregation.DAY:
+      // The date of the bar itself, since a week can span two months
       return (
         <strong>
-          {label} {dayjs(fromDate).format('MMMM').toLowerCase()}
+          {timestamp
+            ? dayjs(timestamp).format('D MMMM').toLowerCase()
+            : `${label} ${dayjs(fromDate).format('MMMM').toLowerCase()}`}
         </strong>
       );
     case Aggregation.MONTH:
@@ -171,15 +177,31 @@ interface StandardTooltipProps {
   aggregatedOn?: Aggregation;
   payload: PayloadItem[];
   unit: string;
+  currentYear?: string;
   year?: string;
 }
 
-const StandardTooltip: React.FC<StandardTooltipProps> = ({ fromDate, label, aggregatedOn, payload, unit, year }) => {
+const StandardTooltip: React.FC<StandardTooltipProps> = ({
+  fromDate,
+  label,
+  aggregatedOn,
+  payload,
+  unit,
+  currentYear,
+  year,
+}) => {
   const { t } = useTranslation('statistics');
   const normalYear = isNormalYear(year);
 
-  const currentLabel = normalYear ? t('statistics:consumption.totalConsumption') : dayjs(fromDate).format('YYYY');
-  const comparisonLabel = normalYear ? t('statistics:consumption.correctedConsumption') : (year ?? null);
+  const periodYear = currentYear ?? dayjs(fromDate).format('YYYY');
+  const timestamp = payload[0]?.payload.timestamp;
+  // A week can span two years, so a day is labelled with its own year
+  const barYear = aggregatedOn === Aggregation.DAY && timestamp ? dayjs(timestamp).format('YYYY') : periodYear;
+  const yearOffset = Number.parseInt(barYear) - Number.parseInt(periodYear);
+
+  const currentLabel = normalYear ? t('statistics:consumption.totalConsumption') : barYear;
+  const compareYearLabel = year ? String(Number.parseInt(year) + yearOffset) : null;
+  const comparisonLabel = normalYear ? t('statistics:consumption.correctedConsumption') : compareYearLabel;
 
   const currentValueItem = payload.find((p) => p.name === PAYLOAD_NAMES.CURRENT);
   const previousValueItem = payload.find((p) => p.name === PAYLOAD_NAMES.PREVIOUS);
@@ -191,7 +213,7 @@ const StandardTooltip: React.FC<StandardTooltipProps> = ({ fromDate, label, aggr
 
   return (
     <div className="shadow-100 rounded-utility px-16 py-10 bg-background-content text-small">
-      {formatDateLabel(aggregatedOn, fromDate, label)}
+      {formatDateLabel(aggregatedOn, fromDate, label, timestamp)}
 
       <div className="[&>p]:my-2">
         {currentValueItem && (
@@ -231,6 +253,7 @@ export default function CustomTooltip({
   payload,
   label,
   fromDate,
+  currentYear,
   year,
   isConsumption,
   aggregatedOn,
@@ -262,6 +285,7 @@ export default function CustomTooltip({
       aggregatedOn={aggregatedOn}
       payload={payload}
       unit={toolTipUnit}
+      currentYear={currentYear}
       year={year}
     />
   );
